@@ -313,6 +313,7 @@ footer {
   mask-image: radial-gradient(ellipse 85% 80% at 50% 42%, #000 32%, transparent 82%);
   -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 42%, #000 32%, transparent 82%);
 }
+
 /* cmp-mobile-layout-fix-start */
 html,
 body {
@@ -323,19 +324,45 @@ body {
 @media (max-width: 767px) {
   header > div {
     display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: space-between !important;
+    flex-direction: column !important;
+    align-items: stretch !important;
     gap: 8px !important;
+    width: 100% !important;
+    max-width: 100% !important;
     padding: 10px 12px !important;
+    box-sizing: border-box !important;
   }
 
-  header > div > * {
-    min-width: 0;
-    max-width: 100%;
+  header > div > div:nth-child(1) {
+    width: 100% !important;
+    min-width: 0 !important;
+    justify-content: flex-start !important;
+  }
+
+  header > div > div:nth-child(2) {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: none !important;
+    margin: 0 !important;
   }
 
   header input {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 38px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
+    box-sizing: border-box !important;
+  }
+
+  header > div > div:nth-child(3) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 6px !important;
     width: 100% !important;
     min-width: 0 !important;
   }
@@ -344,6 +371,7 @@ body {
     padding: 6px 10px !important;
     font-size: 11px !important;
     white-space: nowrap;
+    flex-shrink: 0;
   }
 
   footer > div {
