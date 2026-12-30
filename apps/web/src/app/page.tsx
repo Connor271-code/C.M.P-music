@@ -749,7 +749,7 @@ export default function HomePage() {
   const tgHref = normalizeTgHref(profile.tgChannel);
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#050504] pb-24 text-[#f4eee2]">
+    <div className="flex min-h-screen flex-col bg-transparent pb-24 text-[#f4eee2]">
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
           <img
