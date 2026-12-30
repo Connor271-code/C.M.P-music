@@ -268,7 +268,6 @@ export default function HomePage() {
     setPositionMs(startAtMs);
     setEditingLyrics(false);
     setSearchStatus("");
-    void updateCloudLyrics(currentTrack, normalized);
     const parsed = parseLrc(track.lrcRaw ?? "");
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
