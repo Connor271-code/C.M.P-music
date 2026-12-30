@@ -323,6 +323,7 @@ export default function HomePage() {
   const [friendName, setFriendName] = useState("");
   const [friendArtist, setFriendArtist] = useState("");
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
+  const [recentTracks, setRecentTracks] = useState<Track[]>([]);
 
   const currentTrack = useMemo(
     () => tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -382,12 +383,16 @@ export default function HomePage() {
   }, [tracks, playCounts]);
 
   const listenAgainTracks = useMemo(() => {
-    return [...filteredTracks].sort((a, b) => {
-      const ca = playCounts[makeTrackKey(a.title, a.artist)] ?? 0;
-      const cb = playCounts[makeTrackKey(b.title, b.artist)] ?? 0;
-      return cb - ca;
-    });
-  }, [filteredTracks, playCounts]);
+    const merged: Track[] = [];
+    const seen = new Set<string>();
+    for (const item of [...recentTracks, ...filteredTracks]) {
+      const k = makeTrackKey(item.title, item.artist);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      merged.push(item);
+    }
+    return merged;
+  }, [recentTracks, filteredTracks]);
 
   const followedTracks = useMemo(() => {
     const set = new Set(profile.followedArtists.map((a) => a.toLowerCase()));
@@ -482,6 +487,13 @@ export default function HomePage() {
       if (rawProfile) setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(rawProfile) });
       const rawFriends = window.localStorage.getItem("cmp_friends_v1");
       if (rawFriends) setFriends(JSON.parse(rawFriends));
+      const rawRecent = window.localStorage.getItem("cmp_recent_v1");
+      if (rawRecent) {
+        const parsedRecent = (JSON.parse(rawRecent) as Track[]).filter(
+          (t) => t && t.title && (!t.audioUrl || !t.audioUrl.startsWith("blob:")),
+        );
+        if (parsedRecent.length > 0) setRecentTracks(parsedRecent);
+      }
       const rawPlays = window.localStorage.getItem("cmp_plays_v1");
       if (rawPlays) setPlayCounts(JSON.parse(rawPlays));
     } catch {
@@ -897,6 +909,21 @@ export default function HomePage() {
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
     countedPlayKeyRef.current = "";
+    if (!track.audioUrl || !track.audioUrl.startsWith("blob:")) {
+      const recentKey = makeTrackKey(track.title, track.artist);
+      setRecentTracks((prev) => {
+        const next = [
+          track,
+          ...prev.filter((t) => makeTrackKey(t.title, t.artist) !== recentKey),
+        ].slice(0, 15);
+        try {
+          window.localStorage.setItem("cmp_recent_v1", JSON.stringify(next));
+        } catch {
+          // пропускаем при переполнении хранилища
+        }
+        return next;
+      });
+    }
 
     pushSync(track, startAtMs, true);
     if (track.audioUrl && !track.audioUrl.startsWith("embed:") && engineRef.current) {
@@ -1628,29 +1655,19 @@ export default function HomePage() {
         {view === "home" ? (
           <main className="flex flex-col bg-[radial-gradient(circle_at_35%_12%,#1b150c,#060605_60%)]">
             <section className="border-b border-[#d4af6a]/20 p-5">
-              <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">
-                Послушать еще раз{" "}
-                <span className="text-xs font-normal text-[#9e8e70]">(как на YT Music)</span>
-              </h2>
+              <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">Послушать еще раз</h2>
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
                 {Array.from({ length: 5 }).map((_, idx) => {
                   const track = listenAgainTracks[idx];
                   if (!track) {
                     return (
-                      <label
+                      <div
                         key={`again-empty-${idx}`}
-                        className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border border-[#d4af6a]/25 bg-[#100d09] p-3 text-center text-[11px] text-[#9e8e70]/60 hover:border-[#d4af6a]/55"
+                        className="flex aspect-square flex-col items-center justify-center rounded-xl border border-[#d4af6a]/20 bg-[#100d09]/70 p-3 text-center text-[11px] text-[#9e8e70]/55"
                       >
-                        <span className="mb-1 text-base text-[#d4af6a]/55">+</span>
-                        <span>Добавить MP3</span>
-                        <input
-                          type="file"
-                          accept="audio/*,.lrc"
-                          multiple
-                          className="hidden"
-                          onChange={(e) => void handleLocalFiles(e.target.files)}
-                        />
-                      </label>
+                        <span className="mb-1 text-base text-[#d4af6a]/40">♪</span>
+                        <span>Появится после прослушивания</span>
+                      </div>
                     );
                   }
                   return (
