@@ -112,6 +112,11 @@ async function resolveFullYouTubeEmbed(artist: string, title: string): Promise<s
   return "https://" + host + "/embed?listType=search&autoplay=1&list=" + encodeURIComponent(q);
 }
 
+function isDemoPreviewUrl(url: string): boolean {
+  if (!url) return false;
+  return /audio-ssl\.itunes\.apple\.com|mzstatic\.com\/.*preview/i.test(url);
+}
+
 function extractYtVideoId(audioUrl: string): string | null {
   if (!audioUrl.startsWith("embed:")) return null;
   const raw = audioUrl.slice(6);
@@ -686,54 +691,70 @@ export default function HomePage() {
   }, [searchQuery]);
 
   async function playArtistSong(song: Track) {
+    setSearchStatus("");
+    setEditingLyrics(false);
+    setView("player");
+    setPositionMs(0);
+    setIsPlaying(false);
+    await engineRef.current?.pause();
+
+    const key = makeTrackKey(song.title, song.artist);
     setTracks((prev) => {
-      const key = makeTrackKey(song.title, song.artist);
       if (prev.some((t) => makeTrackKey(t.title, t.artist) === key)) return prev;
       return [song, ...prev];
     });
+    setActiveTrackId(song.id);
 
-    await selectTrack(song, 0, true);
+    const needFullResolve =
+      !song.audioUrl ||
+      (!song.audioUrl.startsWith("embed:") && isDemoPreviewUrl(song.audioUrl));
 
-    void (async () => {
-      const [foundLrc, ytApi, embed] = await Promise.all([
-        fetchLyricsFromLrcLib(song.title, song.artist, song.durationMs, song.album),
-        loadYtApiWithTimeout(3500),
-        resolveFullYouTubeEmbed(song.artist, song.title),
-      ]);
+    const [foundLrc, embed] = await Promise.all([
+      song.lrcRaw
+        ? Promise.resolve(song.lrcRaw)
+        : fetchLyricsFromLrcLib(song.title, song.artist, song.durationMs, song.album),
+      needFullResolve
+        ? resolveFullYouTubeEmbed(song.artist, song.title)
+        : Promise.resolve(""),
+    ]);
 
-      const upgraded: Track =
-        ytApi && embed.includes("/embed/")
-          ? {
-              ...song,
-              album: song.audioUrl.startsWith("http") ? song.audioUrl : song.album,
-              audioUrl: "embed:" + embed,
-              lrcRaw: foundLrc || song.lrcRaw,
-            }
-          : { ...song, lrcRaw: foundLrc || song.lrcRaw };
+    const resolvedTrack: Track = {
+      ...song,
+      audioUrl: embed ? "embed:" + embed : song.audioUrl,
+      lrcRaw: foundLrc || song.lrcRaw || "",
+    };
 
-      if (upgraded.audioUrl.startsWith("embed:")) {
-        await engineRef.current?.pause();
-        setIsPlaying(false);
+    const saved = await saveCatalogTrackToCloud(resolvedTrack, resolvedTrack.lrcRaw ?? "");
+    setTracks((prev) =>
+      prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
+    );
+    setRecentTracks((prev) => {
+      const next = [
+        saved,
+        ...prev.filter((t) => makeTrackKey(t.title, t.artist) !== key),
+      ].slice(0, 15);
+      try {
+        window.localStorage.setItem("cmp_recent_v1", JSON.stringify(next));
+      } catch {
+        // пропускаем при переполнении хранилища
       }
+      return next;
+    });
 
-      const saved = await saveCatalogTrackToCloud(upgraded, foundLrc);
-      const key = makeTrackKey(song.title, song.artist);
-      setTracks((prev) =>
-        prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
-      );
-      setRecentTracks((prev) => {
-        const next = prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t));
-        try {
-          window.localStorage.setItem("cmp_recent_v1", JSON.stringify(next));
-        } catch {}
-        return next;
-      });
-      setActiveTrackId(saved.id);
-      if (foundLrc) {
-        const parsed = parseLrc(foundLrc);
-        setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
-      }
-    })();
+    setActiveTrackId(saved.id);
+    const parsed = parseLrc(saved.lrcRaw ?? "");
+    setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
+
+    if (saved.audioUrl.startsWith("embed:")) {
+      setIsPlaying(true);
+      setYtCmd({ seq: Date.now(), type: "play" });
+      pushSync(saved, 0, true);
+    } else if (saved.audioUrl && !isDemoPreviewUrl(saved.audioUrl) && engineRef.current) {
+      const playableUrl = await resolveCachedAudioUrl(saved.audioUrl);
+      await engineRef.current.load({ ...saved, audioUrl: playableUrl }, true);
+      setIsPlaying(true);
+      pushSync(saved, 0, true);
+    }
   }
 
   async function pickCatalogArtist(artist: {
@@ -936,7 +957,7 @@ export default function HomePage() {
     }
 
     pushSync(track, startAtMs, true);
-    if (track.audioUrl && !track.audioUrl.startsWith("embed:") && engineRef.current) {
+    if (track.audioUrl && !track.audioUrl.startsWith("embed:") && !isDemoPreviewUrl(track.audioUrl) && engineRef.current) {
       const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
       await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
       if (startAtMs > 0) {
@@ -2231,18 +2252,7 @@ export default function HomePage() {
                           }
                         }}
                         onEnded={() => nextTrackRef.current()}
-                        onFallback={() => {
-                          if (currentTrack.album?.startsWith("http")) {
-                            const fallbackTrack: Track = {
-                              ...currentTrack,
-                              audioUrl: currentTrack.album,
-                            };
-                            setTracks((prev) =>
-                              prev.map((t) => (t.id === currentTrack.id ? fallbackTrack : t)),
-                            );
-                            void selectTrack(fallbackTrack, 0, true);
-                          }
-                        }}
+                        onFallback={() => setIsPlaying(false)}
                       />
                     </div>
                     {currentTrack.coverUrl ? (
