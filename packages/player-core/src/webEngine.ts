@@ -50,6 +50,16 @@ export function createWebAudioEngine(): AudioEngine {
       updatedAt: Date.now(),
     };
 
+    if (typeof document !== "undefined" && document.body) {
+      document.body.dataset.cmpTitle = activeTrack.title;
+      document.body.dataset.cmpArtist = activeTrack.artist;
+      document.body.dataset.cmpAlbum = activeTrack.album ?? "C.M.P Music";
+      document.body.dataset.cmpCover = activeTrack.coverUrl ?? "";
+      document.body.dataset.cmpPlaying = isPlaying ? "1" : "0";
+      document.body.dataset.cmpPos = String(Math.floor(positionSec * 1000));
+      document.body.dataset.cmpDur = String(Math.floor(durationSec * 1000));
+    }
+
     if ("mediaSession" in navigator) {
       navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
       if (typeof navigator.mediaSession.setPositionState === "function" && durationSec > 0) {
@@ -108,7 +118,17 @@ export function createWebAudioEngine(): AudioEngine {
       audio.src = track.audioUrl;
       audio.load();
 
-      if ("mediaSession" in navigator) {
+      if (typeof document !== "undefined" && document.body) {
+      document.body.dataset.cmpTitle = activeTrack.title;
+      document.body.dataset.cmpArtist = activeTrack.artist;
+      document.body.dataset.cmpAlbum = activeTrack.album ?? "C.M.P Music";
+      document.body.dataset.cmpCover = activeTrack.coverUrl ?? "";
+      document.body.dataset.cmpPlaying = isPlaying ? "1" : "0";
+      document.body.dataset.cmpPos = String(Math.floor(positionSec * 1000));
+      document.body.dataset.cmpDur = String(Math.floor(durationSec * 1000));
+    }
+
+    if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist: track.artist,
