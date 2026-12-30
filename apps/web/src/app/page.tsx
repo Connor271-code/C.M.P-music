@@ -242,6 +242,7 @@ export default function HomePage() {
   const deviceRef = useRef<{ id: string; label: string }>({ id: "", label: "ПК" });
   const lastPushRef = useRef<number>(0);
   const pendingResumeRef = useRef<SyncSnapshot | null>(null);
+  const countedPlayKeyRef = useRef<string>("");
 
   const [view, setView] = useState<"home" | "player">("home");
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -303,7 +304,7 @@ export default function HomePage() {
 
   const favoriteTrack = useMemo(() => {
     let best: Track | null = null;
-    let bestCount = -1;
+    let bestCount = 0;
     for (const track of tracks) {
       const count = playCounts[makeTrackKey(track.title, track.artist)] ?? 0;
       if (count > bestCount) {
@@ -317,8 +318,9 @@ export default function HomePage() {
   const favoriteArtist = useMemo(() => {
     const byArtist = new Map<string, number>();
     for (const track of tracks) {
-      const weight = (playCounts[makeTrackKey(track.title, track.artist)] ?? 0) + 1;
-      byArtist.set(track.artist, (byArtist.get(track.artist) ?? 0) + weight);
+      const count = playCounts[makeTrackKey(track.title, track.artist)] ?? 0;
+      if (count <= 0) continue;
+      byArtist.set(track.artist, (byArtist.get(track.artist) ?? 0) + count);
     }
     let best = "";
     let bestScore = 0;
@@ -439,19 +441,20 @@ export default function HomePage() {
     signal: AbortSignal,
   ): Promise<Array<{ id: number; name: string; genre: string; coverUrl: string }>> {
     const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+    const lookupBase = "https://" + "itunes." + "apple.com" + "/lookup";
     const attempts = [
       new URLSearchParams({
         term: queryText,
         media: "music",
         entity: "musicArtist",
         country: "RU",
-        limit: "8",
+        limit: "6",
       }),
       new URLSearchParams({
         term: queryText,
         media: "music",
         entity: "musicArtist",
-        limit: "8",
+        limit: "6",
       }),
     ];
 
@@ -466,7 +469,7 @@ export default function HomePage() {
             primaryGenreName?: string;
           }>;
         };
-        const mapped = (data.results ?? [])
+        const baseList = (data.results ?? [])
           .filter((item) => item.artistId && item.artistName)
           .map((item) => ({
             id: item.artistId!,
@@ -474,7 +477,32 @@ export default function HomePage() {
             genre: (item.primaryGenreName ?? "Исполнитель").trim(),
             coverUrl: "",
           }));
-        if (mapped.length > 0) return mapped;
+        if (baseList.length === 0) continue;
+
+        const withCovers = await Promise.all(
+          baseList.map(async (artist) => {
+            try {
+              const lp = new URLSearchParams({
+                id: String(artist.id),
+                entity: "album",
+                limit: "1",
+              });
+              const lr = await fetch(lookupBase + "?" + lp.toString(), { signal });
+              if (!lr.ok) return artist;
+              const ld = (await lr.json()) as {
+                results?: Array<{ artworkUrl100?: string }>;
+              };
+              const art = ld.results?.find((r) => r.artworkUrl100)?.artworkUrl100 ?? "";
+              return {
+                ...artist,
+                coverUrl: art ? art.replace("100x100bb", "300x300bb") : "",
+              };
+            } catch {
+              return artist;
+            }
+          }),
+        );
+        return withCovers;
       } catch (err) {
         if ((err as { name?: string })?.name === "AbortError") throw err;
       }
@@ -543,7 +571,8 @@ export default function HomePage() {
         }>;
       };
 
-      const songs: Track[] = (data.results ?? [])
+      const targetName = artist.name.trim().toLowerCase();
+      const rawSongs: Track[] = (data.results ?? [])
         .filter((item) => item.wrapperType === "track" && item.trackName && item.previewUrl)
         .map((item) => ({
           id: "cat-" + String(item.trackId ?? Math.random()),
@@ -555,6 +584,11 @@ export default function HomePage() {
           coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
         }));
 
+      const songs = [...rawSongs].sort((a, b) => {
+        const aPrimary = a.artist.toLowerCase().startsWith(targetName) ? 1 : 0;
+        const bPrimary = b.artist.toLowerCase().startsWith(targetName) ? 1 : 0;
+        return bPrimary - aPrimary;
+      });
       if (songs.length === 0) return;
 
       setTracks((prev) => {
@@ -589,6 +623,15 @@ export default function HomePage() {
   useEffect(() => {
     if (currentTrack && isPlaying) {
       pushSync(currentTrack, positionMs, false);
+      const key = makeTrackKey(currentTrack.title, currentTrack.artist);
+      if (positionMs >= 15_000 && countedPlayKeyRef.current !== key) {
+        countedPlayKeyRef.current = key;
+        setPlayCounts((prev) => {
+          const next = { ...prev, [key]: (prev[key] ?? 0) + 1 };
+          window.localStorage.setItem("cmp_plays_v1", JSON.stringify(next));
+          return next;
+        });
+      }
     }
   }, [currentTrack, isPlaying, positionMs]);
 
@@ -681,12 +724,7 @@ export default function HomePage() {
     const parsed = parseLrc(track.lrcRaw ?? "");
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
-    const key = makeTrackKey(track.title, track.artist);
-    setPlayCounts((prev) => {
-      const next = { ...prev, [key]: (prev[key] ?? 0) + 1 };
-      window.localStorage.setItem("cmp_plays_v1", JSON.stringify(next));
-      return next;
-    });
+    countedPlayKeyRef.current = "";
 
     if (track.audioUrl && !track.audioUrl.startsWith("embed:") && engineRef.current) {
       const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
@@ -958,9 +996,17 @@ export default function HomePage() {
                       className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#1a140a] text-xs font-bold text-[#fae8b8]">
-                          {artist.name.slice(0, 1).toUpperCase()}
-                        </div>
+                        {artist.coverUrl ? (
+                          <img
+                            src={artist.coverUrl}
+                            alt={artist.name}
+                            className="h-10 w-10 shrink-0 rounded-full border border-[#d4af6a]/45 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#1a140a] text-xs font-bold text-[#fae8b8]">
+                            {artist.name.slice(0, 1).toUpperCase()}
+                          </div>
+                        )}
                         <div className="min-w-0">
                           <div className="truncate text-xs font-semibold text-[#fff6dc]">
                             {artist.name}
