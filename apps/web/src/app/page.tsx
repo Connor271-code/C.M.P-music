@@ -719,6 +719,13 @@ export default function HomePage() {
       setTracks((prev) =>
         prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
       );
+      setRecentTracks((prev) => {
+        const next = prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t));
+        try {
+          window.localStorage.setItem("cmp_recent_v1", JSON.stringify(next));
+        } catch {}
+        return next;
+      });
       setActiveTrackId(saved.id);
       if (foundLrc) {
         const parsed = parseLrc(foundLrc);
@@ -1762,7 +1769,7 @@ export default function HomePage() {
                   return (
                     <button
                       key={track.id}
-                      onClick={() => void selectTrack(track, 0, true)}
+                      onClick={() => void playArtistSong(track)}
                       className="group flex flex-col text-left"
                     >
                       <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#d4af6a]/30 bg-[#12100c]">
@@ -1807,7 +1814,7 @@ export default function HomePage() {
                     return (
                       <button
                         key={`sub-${track.id}-${idx}`}
-                        onClick={() => void selectTrack(track, 0, true)}
+                        onClick={() => void playArtistSong(track)}
                         className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
                       >
                         {track.coverUrl ? (
@@ -1851,7 +1858,7 @@ export default function HomePage() {
                     return (
                       <button
                         key={`fr-${track.id}-${idx}`}
-                        onClick={() => void selectTrack(track, 0, true)}
+                        onClick={() => void playArtistSong(track)}
                         className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
                       >
                         {track.coverUrl ? (
