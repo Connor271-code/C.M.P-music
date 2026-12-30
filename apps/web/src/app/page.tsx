@@ -325,6 +325,7 @@ export default function HomePage() {
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
   const [recentTracks, setRecentTracks] = useState<Track[]>([]);
   const [recommendedTracks, setRecommendedTracks] = useState<Track[]>([]);
+  const [autoQueue, setAutoQueue] = useState<Track[]>([]);
 
   const currentTrack = useMemo(
     () => tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -965,18 +966,16 @@ export default function HomePage() {
   }
 
   nextTrackRef.current = () => {
-    if (tracks.length <= 1) {
-      setIsPlaying(false);
-      return;
-    }
     stepTrack(1);
   };
 
   function stepTrack(delta: number) {
-    if (!currentTrack || tracks.length <= 1) return;
-    const idx = tracks.findIndex((t) => t.id === currentTrack.id);
-    const nextIdx = (idx + delta + tracks.length) % tracks.length;
-    void selectTrack(tracks[nextIdx]);
+    if (!currentTrack || queueTracks.length <= 1) return;
+    const curKey = makeTrackKey(currentTrack.title, currentTrack.artist);
+    const idx = queueTracks.findIndex((t) => makeTrackKey(t.title, t.artist) === curKey);
+    const nextIdx = ((idx >= 0 ? idx : 0) + delta + queueTracks.length) % queueTracks.length;
+    const next = queueTracks[nextIdx];
+    if (next) void playArtistSong(next);
   }
 
   async function runLyricsLookup(track: Track) {
@@ -1360,6 +1359,133 @@ export default function HomePage() {
       cancelled = true;
     };
   }, [recSeedArtist, currentTrack?.id]);
+
+  const queueTracks = useMemo(() => {
+    const out: Track[] = [];
+    const seen = new Set<string>();
+    for (const item of [...filteredTracks, ...autoQueue]) {
+      const k = makeTrackKey(item.title, item.artist);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+    }
+    return out;
+  }, [filteredTracks, autoQueue]);
+
+  useEffect(() => {
+    if (!currentTrack) return;
+    const mainArtist = currentTrack.artist.split(/[,&]|feat\.|ft\./i)[0].trim();
+    if (!mainArtist || mainArtist === "Локальный трек") return;
+
+    let cancelled = false;
+    const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+
+    void (async () => {
+      try {
+        const artistParams = new URLSearchParams({
+          term: mainArtist,
+          media: "music",
+          entity: "musicArtist",
+          country: "RU",
+          limit: "2",
+        });
+        const artistRes = await fetch(itunesBase + "?" + artistParams.toString());
+        const artistData = artistRes.ok
+          ? ((await artistRes.json()) as {
+              results?: Array<{ primaryGenreName?: string }>;
+            })
+          : null;
+        const genre =
+          artistData?.results?.find((r) => r.primaryGenreName)?.primaryGenreName?.trim() ||
+          "Hip-Hop/Rap";
+        const isCyrillic = /[а-яё]/i.test(currentTrack.title);
+
+        const [sameArtistRes, genreRes] = await Promise.all([
+          fetch(
+            itunesBase +
+              "?" +
+              new URLSearchParams({
+                term: mainArtist,
+                media: "music",
+                entity: "song",
+                country: "RU",
+                limit: "10",
+              }).toString(),
+          ),
+          fetch(
+            itunesBase +
+              "?" +
+              new URLSearchParams({
+                term: isCyrillic ? `${genre} русский` : genre,
+                media: "music",
+                entity: "song",
+                country: "RU",
+                limit: "25",
+              }).toString(),
+          ),
+        ]);
+
+        if (cancelled) return;
+        const parseSongs = async (res: Response): Promise<Track[]> => {
+          if (!res.ok) return [];
+          const d = (await res.json()) as {
+            results?: Array<{
+              trackId?: number;
+              trackName?: string;
+              artistName?: string;
+              collectionName?: string;
+              trackTimeMillis?: number;
+              previewUrl?: string;
+              artworkUrl100?: string;
+            }>;
+          };
+          return (d.results ?? [])
+            .filter((item) => item.trackName && item.artistName && item.previewUrl)
+            .map((item) => ({
+              id: "mix-" + String(item.trackId ?? Math.random()),
+              title: item.trackName!.trim(),
+              artist: item.artistName!.trim(),
+              album: (item.collectionName ?? "").trim(),
+              durationMs: item.trackTimeMillis ?? 30_000,
+              audioUrl: item.previewUrl!,
+              coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+            }));
+        };
+
+        const [sameSongs, genreSongs] = await Promise.all([
+          parseSongs(sameArtistRes),
+          parseSongs(genreRes),
+        ]);
+
+        const seen = new Set<string>([makeTrackKey(currentTrack.title, currentTrack.artist)]);
+        const mix: Track[] = [];
+        const interleaved: Track[] = [];
+        const maxLen = Math.max(sameSongs.length, genreSongs.length);
+        for (let i = 0; i < maxLen; i++) {
+          if (genreSongs[i]) interleaved.push(genreSongs[i]);
+          if (sameSongs[i]) interleaved.push(sameSongs[i]);
+        }
+
+        for (const s of interleaved) {
+          const k = makeTrackKey(s.title, s.artist);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          mix.push(s);
+          if (mix.length >= 15) break;
+        }
+
+        if (!cancelled && mix.length > 0) {
+          setAutoQueue(mix);
+        }
+      } catch {
+        // при обрыве сети оставляем текущую очередь
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [currentTrack?.id]);
 
   function openLyricsEditor() {
     if (!currentTrack) return;
@@ -2211,7 +2337,7 @@ export default function HomePage() {
                         : "border-transparent text-[#9e8e70] hover:text-[#f4eee2]"
                     }`}
                   >
-                    Далее ({filteredTracks.length})
+                    Далее ({queueTracks.length})
                   </button>
                   <button
                     onClick={() => setRightTab("similar")}
@@ -2342,12 +2468,12 @@ export default function HomePage() {
                 )
               ) : rightTab === "queue" ? (
                 <div className="space-y-1.5 overflow-y-auto">
-                  {filteredTracks.map((track) => {
+                  {queueTracks.map((track) => {
                     const active = track.id === currentTrack.id;
                     return (
                       <button
                         key={track.id}
-                        onClick={() => void selectTrack(track, 0, true)}
+                        onClick={() => void playArtistSong(track)}
                         className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                           active ? "bg-[#1c160e] text-[#fae8b8]" : "hover:bg-[#14110c]"
                         }`}
