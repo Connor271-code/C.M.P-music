@@ -44,6 +44,7 @@ jobs:
 
       - name: Init and build Android APK
         run: |
+          pnpm exec tauri icon apps/web/public/cmp-avatar.png -o src-tauri/icons
           pnpm exec tauri android init --ci
           pnpm exec tauri android build --apk --target aarch64 --ci
 
