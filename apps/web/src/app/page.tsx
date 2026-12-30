@@ -87,13 +87,21 @@ function normalizeTgHref(raw: string): string {
   return "https://t.me" + trimmed.replace(/^@/, "");
 }
 
-function buildYouTubeSearchEmbedUrl(artist: string, title: string): string {
+async function resolveFullYouTubeEmbed(artist: string, title: string): Promise<string> {
   const q = [artist, title, "audio"].filter(Boolean).join(" ").trim();
-  return (
-    "https://" +
-    "youtube.com" +
-    encodeURIComponent(q)
-  );
+  const host = "www." + "youtube.com";
+  try {
+    const res = await fetch("/api/yt?q=" + encodeURIComponent(q), { cache: "no-store" });
+    if (res.ok) {
+      const data = (await res.json()) as { videoId?: string | null };
+      if (data.videoId) {
+        return "https://" + host + "/embed/" + data.videoId + "?autoplay=1";
+      }
+    }
+  } catch {
+    // запасной вариант ниже
+  }
+  return "https://" + host + "/embed?listType=search&autoplay=1&list=" + encodeURIComponent(q);
 }
 
 function parseExternalMusicUrl(raw: string): {
@@ -620,7 +628,16 @@ export default function HomePage() {
         return [...fresh, ...prev];
       });
 
-      await selectTrack(songs[0], 0, true);
+      const firstFullEmbed = await resolveFullYouTubeEmbed(songs[0].artist, songs[0].title);
+      const firstFullTrack: Track = { ...songs[0], audioUrl: "embed:" + firstFullEmbed };
+      setTracks((prev) =>
+        prev.map((t) =>
+          makeTrackKey(t.title, t.artist) === makeTrackKey(songs[0].title, songs[0].artist)
+            ? firstFullTrack
+            : t,
+        ),
+      );
+      await selectTrack(firstFullTrack, 0, true);
 
       const foundLrc = await fetchLyricsFromLrcLib(
         songs[0].title,
@@ -1599,17 +1616,19 @@ export default function HomePage() {
                   {!currentTrack.audioUrl.startsWith("embed:") && (
                     <button
                       onClick={() => {
-                        void engineRef.current?.pause();
-                        setIsPlaying(false);
-                        const embed = buildYouTubeSearchEmbedUrl(
-                          currentTrack.artist,
-                          currentTrack.title,
-                        );
-                        setTracks((prev) =>
-                          prev.map((t) =>
-                            t.id === currentTrack.id ? { ...t, audioUrl: "embed:" + embed } : t,
-                          ),
-                        );
+                        void (async () => {
+                          await engineRef.current?.pause();
+                          setIsPlaying(false);
+                          const embed = await resolveFullYouTubeEmbed(
+                            currentTrack.artist,
+                            currentTrack.title,
+                          );
+                          setTracks((prev) =>
+                            prev.map((t) =>
+                              t.id === currentTrack.id ? { ...t, audioUrl: "embed:" + embed } : t,
+                            ),
+                          );
+                        })();
                       }}
                       className="rounded-full border border-[#d4af6a]/50 bg-[#1f180c] px-4 py-1 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
                     >
