@@ -444,6 +444,39 @@ export default function HomePage() {
 
   useEffect(() => {
     deviceRef.current = getDeviceIdentity();
+    let savedTrackKey = "";
+    let savedPositionMs = 0;
+    try {
+      const rawTracks = window.localStorage.getItem("cmp_tracks_v1");
+      if (rawTracks) {
+        const parsedTracks = (JSON.parse(rawTracks) as Track[]).filter(
+          (t) => t && t.title && t.audioUrl && !t.audioUrl.startsWith("blob:"),
+        );
+        if (parsedTracks.length > 0) {
+          setTracks(parsedTracks);
+        }
+      }
+      const rawPlayback = window.localStorage.getItem("cmp_playback_v1");
+      if (rawPlayback) {
+        const pb = JSON.parse(rawPlayback) as {
+          trackKey?: string;
+          trackId?: string;
+          positionMs?: number;
+          view?: "home" | "player" | "artist";
+        };
+        if (pb.trackKey) savedTrackKey = pb.trackKey;
+        if (pb.trackId) setActiveTrackId(pb.trackId);
+        if (typeof pb.positionMs === "number" && pb.positionMs > 0) {
+          savedPositionMs = pb.positionMs;
+          setPositionMs(pb.positionMs);
+        }
+        if (pb.view === "player" || pb.view === "home") {
+          setView(pb.view);
+        }
+      }
+    } catch {
+      // если хранилище повреждено — стартуем с пустого состояния
+    }
     try {
       const rawProfile = window.localStorage.getItem("cmp_profile_v1");
       if (rawProfile) setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(rawProfile) });
@@ -512,7 +545,18 @@ export default function HomePage() {
           const fresh = cloudTracks.filter((t) => !existing.has(makeTrackKey(t.title, t.artist)));
           return [...prev, ...fresh];
         });
-        setActiveTrackId((cur) => cur || cloudTracks[0].id);
+        setActiveTrackId((cur) => {
+          if (savedTrackKey) {
+            const byKey = cloudTracks.find(
+              (t) => makeTrackKey(t.title, t.artist) === savedTrackKey,
+            );
+            if (byKey) return byKey.id;
+          }
+          return cur || cloudTracks[0].id;
+        });
+        if (savedPositionMs > 0) {
+          setPositionMs((cur) => (cur > 0 ? cur : savedPositionMs));
+        }
       }
     });
     void poll();
@@ -940,7 +984,15 @@ export default function HomePage() {
       setIsPlaying(false);
       pushSync(currentTrack, positionMs, true);
     } else {
-      await engineRef.current.play();
+      try {
+        await engineRef.current.play();
+      } catch {
+        const playableUrl = await resolveCachedAudioUrl(currentTrack.audioUrl);
+        await engineRef.current.load({ ...currentTrack, audioUrl: playableUrl }, true);
+        if (positionMs > 0) {
+          await engineRef.current.seek(positionMs);
+        }
+      }
       setIsPlaying(true);
       pushSync(currentTrack, positionMs, true);
     }
