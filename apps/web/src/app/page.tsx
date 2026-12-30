@@ -879,7 +879,10 @@ export default function HomePage() {
             </span>
           </div>
 
-          <div className="flex min-w-0 items-center justify-center gap-3">
+          <button
+            onClick={() => currentTrack && setView(view === "home" ? "player" : "home")}
+            className="flex min-w-0 items-center justify-center gap-3 text-left"
+          >
             {currentTrack?.coverUrl && (
               <img
                 src={currentTrack.coverUrl}
@@ -895,7 +898,7 @@ export default function HomePage() {
                 {currentTrack?.artist ?? "C.M.P Music"}
               </div>
             </div>
-          </div>
+          </button>
 
           <div className="flex items-center justify-end gap-3">
             <input
