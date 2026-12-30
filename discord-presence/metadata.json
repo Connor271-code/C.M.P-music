@@ -1,0 +1,19 @@
+{
+  "$schema": "https://premid.app",
+  "service": "C.M.P Music",
+  "author": {
+    "id": "0",
+    "name": "Connor271-code"
+  },
+  "description": {
+    "en": "Listen to tracks with synced lyrics on C.M.P Music",
+    "ru": "Прослушивание треков с синхронным текстом в C.M.P Music"
+  },
+  "url": "cmp-music.vercel.app",
+  "version": "1.0.0",
+  "logo": "https://cmp-music.vercel.app/cmp-avatar.png",
+  "thumbnail": "https://cmp-music.vercel.app/cmp-avatar.png",
+  "color": "#d4af6a",
+  "category": "music",
+  "tags": ["music", "lyrics", "cmp"]
+}
