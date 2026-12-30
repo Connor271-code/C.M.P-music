@@ -2213,18 +2213,18 @@ export default function HomePage() {
             )}
           </main>
         ) : !currentTrack ? (
-          <main className="flex flex-col items-center justify-center gap-4 bg-transparent p-10 text-center">
+          <main className="flex flex-col items-center justify-center gap-3 bg-transparent p-10 text-center">
             <h1 className="text-2xl font-bold text-[#fae8b8]">Трек ещё не выбран</h1>
-            <label className="cursor-pointer rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-6 py-2.5 text-xs font-bold text-[#0a0907]">
-              Выбрать MP3
-              <input
-                type="file"
-                accept="audio/*,.lrc"
-                multiple
-                className="hidden"
-                onChange={(e) => void handleLocalFiles(e.target.files)}
-              />
-            </label>
+            <p className="text-xs text-[#9e8e70]">
+              Найди исполнителя в поиске сверху или выбери трек на главной
+            </p>
+            <button
+              type="button"
+              onClick={() => setView("home")}
+              className="mt-1 rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-6 py-2.5 text-xs font-bold text-[#0a0907]"
+            >
+              На главную
+            </button>
           </main>
         ) : (
           <main className="grid gap-6 bg-transparent p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
@@ -2639,30 +2639,39 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="mx-auto grid max-w-none grid-cols-3 items-center gap-4 px-5 py-3">
+        <div className="mx-auto grid min-h-[84px] max-w-none grid-cols-3 items-center gap-4 px-6 py-4">
           <div className="flex items-center gap-3">
             <button
+              type="button"
               onClick={() => stepTrack(-1)}
-              className="rounded-full px-2 py-1 text-sm text-[#d4af6a] hover:bg-[#1a150e]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#15110a] text-[#fae8b8] transition hover:border-[#fae8b8] hover:bg-[#221a0e]"
               title="Предыдущий"
+              aria-label="Предыдущий трек"
             >
-              ‹
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+                <path d="M6 5h2.5v14H6V5zm4 7 9.5-7v14L10 12z" />
+              </svg>
             </button>
             <button
+              type="button"
               onClick={() => void togglePlay()}
               disabled={!currentTrack}
-              className="rounded-full bg-[#fae8b8] px-5 py-2 text-xs font-bold text-[#0a0907] disabled:opacity-40"
+              className="rounded-full bg-[#fae8b8] px-6 py-2.5 text-sm font-bold text-[#0a0907] shadow-[0_0_20px_rgba(247,201,72,0.3)] disabled:opacity-40"
             >
               {isPlaying ? "Пауза" : "Играть"}
             </button>
             <button
+              type="button"
               onClick={() => stepTrack(1)}
-              className="rounded-full px-2 py-1 text-sm text-[#d4af6a] hover:bg-[#1a150e]"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#15110a] text-[#fae8b8] transition hover:border-[#fae8b8] hover:bg-[#221a0e]"
               title="Следующий"
+              aria-label="Следующий трек"
             >
-              ›
+              <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
+                <path d="M15.5 5H18v14h-2.5V5zM4.5 19V5L14 12l-9.5 7z" />
+              </svg>
             </button>
-            <span className="hidden text-[11px] tabular-nums text-[#9e8e70] sm:inline">
+            <span className="hidden text-xs tabular-nums text-[#9e8e70] sm:inline">
               {formatTime(positionMs)} / {formatTime(durationMs)}
             </span>
           </div>
