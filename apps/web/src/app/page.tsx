@@ -10,6 +10,7 @@ import {
 } from "@cmp-music/player-core";
 import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
+import { AuthBar } from "../components/AuthBar";
 import {
   fetchCloudTracks,
   saveCatalogTrackToCloud,
@@ -1103,6 +1104,13 @@ export default function HomePage() {
             Карточка ({selectedIndices.length}/4)
           </button>
         </div>
+        <AuthBar
+          tracks={tracks}
+          onTrackDeleted={(id) => {
+            setTracks((prev) => prev.filter((t) => t.id !== id));
+            setActiveTrackId((cur) => (cur === id ? "" : cur));
+          }}
+        />
       </header>
 
       {addingLink && (
