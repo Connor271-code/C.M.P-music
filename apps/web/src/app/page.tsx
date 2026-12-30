@@ -10,6 +10,12 @@ import {
 } from "@cmp-music/player-core";
 import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
+import {
+  fetchCloudTracks,
+  resolveCachedAudioUrl,
+  updateCloudLyrics,
+  uploadTrackToCloud,
+} from "../lib/cloudLibrary";
 
 interface LrcLibRecord {
   syncedLyrics?: string | null;
@@ -231,6 +237,16 @@ export default function HomePage() {
       }
     };
 
+        void fetchCloudTracks().then((cloudTracks) => {
+      if (cloudTracks.length > 0) {
+        setTracks((prev) => {
+          const existing = new Set(prev.map((t) => makeTrackKey(t.title, t.artist)));
+          const fresh = cloudTracks.filter((t) => !existing.has(makeTrackKey(t.title, t.artist)));
+          return [...prev, ...fresh];
+        });
+        setActiveTrackId((cur) => cur || cloudTracks[0].id);
+      }
+    });
     void poll();
     const timer = window.setInterval(() => void poll(), 3_000);
 
@@ -252,11 +268,13 @@ export default function HomePage() {
     setPositionMs(startAtMs);
     setEditingLyrics(false);
     setSearchStatus("");
+    void updateCloudLyrics(currentTrack, normalized);
     const parsed = parseLrc(track.lrcRaw ?? "");
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
     if (track.audioUrl && engineRef.current) {
-      await engineRef.current.load(track, true);
+            const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
+      await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
       if (startAtMs > 0) {
         await engineRef.current.seek(startAtMs);
       }
@@ -313,6 +331,7 @@ export default function HomePage() {
     const parsed = parseLrc(found);
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
     setSearchStatus("Текст загружен");
+    void updateCloudLyrics(track, found);
   }
 
   async function togglePlay() {
@@ -354,6 +373,7 @@ export default function HomePage() {
         let artist = fallbackArtist.trim();
         let album: string | undefined;
         let coverUrl: string | undefined;
+        let coverBlob: Blob | null = null;
         let tagDurationMs = 0;
 
         try {
@@ -366,7 +386,8 @@ export default function HomePage() {
           const picture = selectCover(meta.common.picture);
           if (picture) {
             const bytes = new Uint8Array(picture.data);
-            coverUrl = URL.createObjectURL(new Blob([bytes], { type: picture.format }));
+            coverBlob = new Blob([bytes], { type: picture.format });
+            coverUrl = URL.createObjectURL(coverBlob);
           }
         } catch {
           // оставляем имя файла
@@ -374,6 +395,18 @@ export default function HomePage() {
 
         const audioUrl = URL.createObjectURL(file);
         const durationMs = tagDurationMs > 0 ? tagDurationMs : await readAudioDurationMs(audioUrl);
+
+        const lrcRaw = lrcByBase.get(cleanName.toLowerCase()) ?? "";
+        const uploaded = await uploadTrackToCloud({
+          file,
+          title,
+          artist,
+          album,
+          durationMs,
+          coverBlob,
+          lrcRaw,
+        });
+        if (uploaded) return uploaded;
 
         return {
           id: crypto.randomUUID(),
@@ -383,7 +416,7 @@ export default function HomePage() {
           durationMs,
           audioUrl,
           coverUrl,
-          lrcRaw: lrcByBase.get(cleanName.toLowerCase()) ?? "",
+          lrcRaw,
         };
       }),
     );
@@ -427,6 +460,7 @@ export default function HomePage() {
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
     setEditingLyrics(false);
     setSearchStatus("");
+    void updateCloudLyrics(currentTrack, normalized);
   }
 
   function toggleCardLine(idx: number) {
