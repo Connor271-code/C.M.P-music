@@ -363,6 +363,20 @@ export default function HomePage() {
     if (!deviceRef.current.id) return;
     lastPushRef.current = now;
 
+    void fetch("http://127.0.0", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        title: track.title,
+        artist: track.artist,
+        coverUrl: track.coverUrl ?? "",
+        positionMs: posMs,
+        durationMs: track.durationMs,
+      }),
+    }).catch(() => {
+      // если локальный мост не запущен, просто игнорируем
+    });
+
     void fetch("/api/sync", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
