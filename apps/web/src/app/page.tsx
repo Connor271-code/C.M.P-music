@@ -1678,35 +1678,58 @@ export default function HomePage() {
             <div className="flex flex-col items-center gap-5 md:sticky md:top-24 md:self-start">
               <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {extractYtVideoId(currentTrack.audioUrl) ? (
-                  <YouTubeFullPlayer
-                    videoId={extractYtVideoId(currentTrack.audioUrl)!}
-                    volume={volume}
-                    command={ytCmd}
-                    onProgress={(pos, dur, playing) => {
-                      setPositionMs(pos);
-                      setIsPlaying(playing);
-                      if (dur > 0 && Math.abs(dur - currentTrack.durationMs) > 2000) {
-                        setTracks((prev) =>
-                          prev.map((t) =>
-                            t.id === currentTrack.id ? { ...t, durationMs: dur } : t,
-                          ),
-                        );
-                      }
-                    }}
-                    onEnded={() => nextTrackRef.current()}
-                    onFallback={() => {
-                      if (currentTrack.album?.startsWith("http")) {
-                        const fallbackTrack: Track = {
-                          ...currentTrack,
-                          audioUrl: currentTrack.album,
-                        };
-                        setTracks((prev) =>
-                          prev.map((t) => (t.id === currentTrack.id ? fallbackTrack : t)),
-                        );
-                        void selectTrack(fallbackTrack, 0, true);
-                      }
-                    }}
-                  />
+                  <>
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none fixed right-0 bottom-0 h-[220px] w-[220px] opacity-0"
+                    >
+                      <YouTubeFullPlayer
+                        videoId={extractYtVideoId(currentTrack.audioUrl)!}
+                        volume={volume}
+                        command={ytCmd}
+                        onProgress={(pos, dur, playing) => {
+                          setPositionMs(pos);
+                          setIsPlaying(playing);
+                          if (dur > 0 && Math.abs(dur - currentTrack.durationMs) > 2000) {
+                            setTracks((prev) =>
+                              prev.map((t) =>
+                                t.id === currentTrack.id ? { ...t, durationMs: dur } : t,
+                              ),
+                            );
+                          }
+                        }}
+                        onEnded={() => nextTrackRef.current()}
+                        onFallback={() => {
+                          if (currentTrack.album?.startsWith("http")) {
+                            const fallbackTrack: Track = {
+                              ...currentTrack,
+                              audioUrl: currentTrack.album,
+                            };
+                            setTracks((prev) =>
+                              prev.map((t) => (t.id === currentTrack.id ? fallbackTrack : t)),
+                            );
+                            void selectTrack(fallbackTrack, 0, true);
+                          }
+                        }}
+                      />
+                    </div>
+                    {currentTrack.coverUrl ? (
+                      <img
+                        src={currentTrack.coverUrl}
+                        alt={currentTrack.title}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle,#241d12,#0d0b08)]">
+                        <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[#d4af6a]/70">
+                          <div className="h-8 w-8 rounded-full bg-[#fae8b8]" />
+                        </div>
+                        <span className="text-xs uppercase tracking-[0.25em] text-[#9e8e70]">
+                          C.M.P
+                        </span>
+                      </div>
+                    )}
+                  </>
                 ) : currentTrack.audioUrl.startsWith("embed:") ? (
                   <iframe
                     src={currentTrack.audioUrl.slice(6)}
