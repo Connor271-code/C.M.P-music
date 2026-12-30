@@ -26,10 +26,15 @@ export function SplashScreen() {
         phase === "fade" ? "pointer-events-none opacity-0" : "opacity-100"
       }`}
     >
-      <img
-        src="/splash-hero.png"
-        alt="C.M.P Music"
-        className="cmp-splash-photo absolute inset-0 h-full w-full object-cover object-[50%_38%]"
+      <video
+        src="/splash-hero.mp4"
+        poster="/splash-hero.png"
+        autoPlay
+        loop
+        muted
+        playsInline
+        preload="auto"
+        className="absolute inset-0 h-full w-full object-cover object-[50%_38%]"
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,4,2,0.14)_0%,rgba(5,4,2,0.40)_54%,rgba(5,4,2,0.93)_100%)]" />
 
