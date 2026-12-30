@@ -37,11 +37,13 @@ workflows:
           export ANDROID_SDK_ROOT="$SDK_DIR"
           export NDK_HOME="$SDK_DIR/ndk/27.2.12479018"
           pnpm install --no-frozen-lockfile
-          pnpm exec tauri icon apps/web/public/cmp-avatar.png -o src-tauri/icons
-          pnpm exec tauri android init --ci
+          pnpm add -D -w @tauri-apps/cli@^2
+          TAURI_BIN="./node_modules/.bin/tauri"
+          "$TAURI_BIN" icon apps/web/public/cmp-avatar.png -o src-tauri/icons
+          "$TAURI_BIN" android init --ci
           if [ -f src-tauri/android-overlay/patch-android.mjs ]; then
             node src-tauri/android-overlay/patch-android.mjs
           fi
-          pnpm exec tauri android build --apk --target aarch64 --ci
+          "$TAURI_BIN" android build --apk --target aarch64 --ci
     artifacts:
       - src-tauri/gen/android/app/build/outputs/apk/**/*.apk
