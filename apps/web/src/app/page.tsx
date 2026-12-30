@@ -1587,7 +1587,7 @@ export default function HomePage() {
           </main>
         ) : (
           <main className="grid gap-6 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
-            <div className="flex flex-col items-center justify-center gap-5">
+            <div className="flex flex-col items-center gap-5 md:sticky md:top-24 md:self-start">
               <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {currentTrack.audioUrl.startsWith("embed:") ? (
                   <iframe

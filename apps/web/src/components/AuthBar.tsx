@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Track } from "@cmp-music/player-core";
 import { getSupabase } from "../lib/supabase";
 
@@ -18,6 +19,7 @@ interface AuthBarProps {
 
 export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [mounted, setMounted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("login");
@@ -59,6 +61,7 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
   }
 
   useEffect(() => {
+    setMounted(true);
     void loadCurrentProfile();
     const supabase = getSupabase();
     if (!supabase) return;
@@ -124,6 +127,124 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
     onTrackDeleted(track.id);
   }
 
+  const modals = mounted
+    ? createPortal(
+        <>
+          {modalOpen && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+              <form
+                onSubmit={(e) => void handleSubmit(e)}
+                className="w-full max-w-sm space-y-3 rounded-2xl border border-[#d4af6a]/45 bg-[#0e0b06] p-5 shadow-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="flex gap-3 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setMode("login")}
+                      className={mode === "login" ? "text-[#fae8b8]" : "text-[#9e8e70]"}
+                    >
+                      Вход
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setMode("register")}
+                      className={mode === "register" ? "text-[#fae8b8]" : "text-[#9e8e70]"}
+                    >
+                      Регистрация
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setModalOpen(false)}
+                    className="text-xs text-[#9e8e70] hover:text-[#f4eee2]"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="Email"
+                  className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
+                />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Пароль (от 6 символов)"
+                  className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
+                />
+
+                {status && <p className="text-[11px] text-[#d4af6a]">{status}</p>}
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] py-2 text-xs font-bold text-[#0a0907] disabled:opacity-50"
+                >
+                  {busy ? "Подожди..." : mode === "login" ? "Войти" : "Создать аккаунт"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {adminOpen && profile?.role === "admin" && (
+            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+              <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-[#fae8b8]/55 bg-[#0e0b06] p-5 shadow-2xl">
+                <div className="mb-3 flex items-center justify-between border-b border-[#d4af6a]/20 pb-2">
+                  <div className="text-sm font-bold text-[#fae8b8]">
+                    Панель админа · треков: {tracks.length}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setAdminOpen(false)}
+                    className="text-xs text-[#9e8e70] hover:text-[#f4eee2]"
+                  >
+                    ✕
+                  </button>
+                </div>
+
+                <div className="space-y-2 overflow-y-auto pr-1">
+                  {tracks.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-[#9e8e70]">
+                      В базе пока нет треков
+                    </p>
+                  ) : (
+                    tracks.map((track) => (
+                      <div
+                        key={track.id}
+                        className="flex items-center justify-between gap-3 rounded-xl border border-[#d4af6a]/20 bg-[#141009] px-3 py-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-[#f4eee2]">
+                            {track.title}
+                          </div>
+                          <div className="truncate text-[11px] text-[#9e8e70]">{track.artist}</div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleDeleteTrack(track)}
+                          className="shrink-0 rounded-full border border-red-400/40 px-2.5 py-1 text-[11px] text-red-300 hover:border-red-300"
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </>,
+        document.body,
+      )
+    : null;
+
   return (
     <>
       {profile ? (
@@ -158,115 +279,7 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
           Войти
         </button>
       )}
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={(e) => void handleSubmit(e)}
-            className="w-full max-w-sm space-y-3 rounded-2xl border border-[#d4af6a]/45 bg-[#0e0b06] p-5 shadow-2xl"
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex gap-3 text-xs font-bold">
-                <button
-                  type="button"
-                  onClick={() => setMode("login")}
-                  className={mode === "login" ? "text-[#fae8b8]" : "text-[#9e8e70]"}
-                >
-                  Вход
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode("register")}
-                  className={mode === "register" ? "text-[#fae8b8]" : "text-[#9e8e70]"}
-                >
-                  Регистрация
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="text-xs text-[#9e8e70] hover:text-[#f4eee2]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="Email"
-              className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
-            />
-            <input
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Пароль (от 6 символов)"
-              className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
-            />
-
-            {status && <p className="text-[11px] text-[#d4af6a]">{status}</p>}
-
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] py-2 text-xs font-bold text-[#0a0907] disabled:opacity-50"
-            >
-              {busy ? "Подожди..." : mode === "login" ? "Войти" : "Создать аккаунт"}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {adminOpen && profile?.role === "admin" && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-[#fae8b8]/55 bg-[#0e0b06] p-5 shadow-2xl">
-            <div className="mb-3 flex items-center justify-between border-b border-[#d4af6a]/20 pb-2">
-              <div className="text-sm font-bold text-[#fae8b8]">
-                Панель админа · треков: {tracks.length}
-              </div>
-              <button
-                type="button"
-                onClick={() => setAdminOpen(false)}
-                className="text-xs text-[#9e8e70] hover:text-[#f4eee2]"
-              >
-                ✕
-              </button>
-            </div>
-
-            <div className="space-y-2 overflow-y-auto pr-1">
-              {tracks.length === 0 ? (
-                <p className="py-6 text-center text-xs text-[#9e8e70]">В базе пока нет треков</p>
-              ) : (
-                tracks.map((track) => (
-                  <div
-                    key={track.id}
-                    className="flex items-center justify-between gap-3 rounded-xl border border-[#d4af6a]/20 bg-[#141009] px-3 py-2"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-[#f4eee2]">
-                        {track.title}
-                      </div>
-                      <div className="truncate text-[11px] text-[#9e8e70]">{track.artist}</div>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => void handleDeleteTrack(track)}
-                      className="shrink-0 rounded-full border border-red-400/40 px-2.5 py-1 text-[11px] text-red-300 hover:border-red-300"
-                    >
-                      Удалить
-                    </button>
-                  </div>
-                ))
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {modals}
     </>
   );
 }
