@@ -261,6 +261,7 @@ export default function HomePage() {
   const lastPushRef = useRef<number>(0);
   const pendingResumeRef = useRef<SyncSnapshot | null>(null);
   const countedPlayKeyRef = useRef<string>("");
+  const nextTrackRef = useRef<() => void>(() => {});
 
   const [view, setView] = useState<"home" | "player">("home");
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -430,7 +431,7 @@ export default function HomePage() {
     engineRef.current = engine;
 
     const offTime = engine.onTimeUpdate((ms) => setPositionMs(ms));
-    const offEnd = engine.onEnded(() => setIsPlaying(false));
+    const offEnd = engine.onEnded(() => nextTrackRef.current());
 
     const poll = async () => {
       try {
@@ -788,6 +789,14 @@ export default function HomePage() {
       );
     }
   }
+
+  nextTrackRef.current = () => {
+    if (tracks.length <= 1) {
+      setIsPlaying(false);
+      return;
+    }
+    stepTrack(1);
+  };
 
   function stepTrack(delta: number) {
     if (!currentTrack || tracks.length <= 1) return;
