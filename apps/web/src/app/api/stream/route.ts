@@ -58,13 +58,13 @@ async function resolveAudio(videoId: string, force = false): Promise<ResolvedAud
   const hit = audioCache.get(videoId);
   if (!force && hit && hit.expiresAt > Date.now()) return hit;
 
-  let lastError: unknown = null;
+  const failures: string[] = [];
   for (let round = 0; round < 2; round++) {
     let yt: Innertube;
     try {
       yt = await getSession(round > 0);
     } catch (err) {
-      lastError = err;
+      failures.push(`session:${String(err).slice(0, 80)}`);
       continue;
     }
 
@@ -72,12 +72,11 @@ async function resolveAudio(videoId: string, force = false): Promise<ResolvedAud
       try {
         const info = await yt.getInfo(videoId, { client: client as never });
         if (info.playability_status?.status !== "OK") {
-          lastError = new Error(
-            `not_playable:${client}:${info.playability_status?.status ?? "unknown"}`,
-          );
+          failures.push(`${client}:${info.playability_status?.status ?? "unknown"}`);
           continue;
         }
         const formats = info.streaming_data?.adaptive_formats ?? [];
+        let found = false;
         for (const itag of AUDIO_ITAGS) {
           const fmt = formats.find((f) => f.itag === itag);
           if (!fmt) continue;
@@ -89,18 +88,20 @@ async function resolveAudio(videoId: string, force = false): Promise<ResolvedAud
           }
           if (!url && fmt.url) url = fmt.url;
           if (!url) continue;
+          found = true;
           const mime = (fmt.mime_type ?? "audio/mp4").split(";")[0].trim() || "audio/mp4";
           const resolved: ResolvedAudio = { url, mime, expiresAt: expiryFromUrl(url) };
           audioCache.set(videoId, resolved);
           return resolved;
         }
+        failures.push(`${client}:${found ? "no_url" : "no_audio_format"}`);
       } catch (err) {
-        lastError = err;
+        failures.push(`${client}:${String(err).replace(/\s+/g, " ").slice(0, 120)}`);
       }
     }
   }
 
-  throw lastError instanceof Error ? lastError : new Error("no_audio_format");
+  throw new Error(failures.slice(0, 12).join(" | "));
 }
 
 /** Всегда превращаем запрос клиента в ограниченный диапазон для googlevideo. */
@@ -172,8 +173,12 @@ async function handle(req: Request, headOnly: boolean): Promise<Response> {
       return new Response(null, { status: upstream.status, headers });
     }
     return new Response(upstream.body, { status: upstream.status, headers });
-  } catch {
-    return NextResponse.json({ error: "resolve_failed" }, { status: 502 });
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : String(err);
+    return NextResponse.json(
+      { error: "resolve_failed", reason: reason.slice(0, 600) },
+      { status: 502 },
+    );
   }
 }
 
