@@ -50,19 +50,22 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
         ? user.user_metadata.username.trim()
         : "";
 
+    const userEmail = (row?.email || user.email || "").trim();
+    const isOwner = userEmail.toLowerCase() === "connor.morris.0207@gmail.com";
+
     if (row) {
       setProfile({
         id: row.id,
-        email: row.email,
+        email: userEmail,
         username: row.username || metaNick || "Слушатель",
-        role: row.role === "admin" ? "admin" : "user",
+        role: row.role === "admin" || isOwner ? "admin" : "user",
       });
     } else {
       setProfile({
         id: user.id,
-        email: user.email ?? "",
+        email: userEmail,
         username: metaNick || "Слушатель",
-        role: "user",
+        role: isOwner ? "admin" : "user",
       });
     }
   }
