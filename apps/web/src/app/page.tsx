@@ -283,12 +283,27 @@ export default function HomePage() {
   const nextTrackRef = useRef<() => void>(() => {});
 
   const [view, setView] = useState<"home" | "player" | "artist">("home");
+  type ArtistRelease = {
+    collectionId: number;
+    title: string;
+    coverUrl: string;
+    year: string;
+    trackCount: number;
+    kind: "album" | "ep" | "single";
+  };
+  const [artistTab, setArtistTab] = useState<"songs" | "album" | "ep" | "single">("songs");
+  const [selectedRelease, setSelectedRelease] = useState<{
+    release: ArtistRelease;
+    songs: Track[];
+    loading: boolean;
+  } | null>(null);
   const [artistProfile, setArtistProfile] = useState<{
     id: number;
     name: string;
     genre: string;
     coverUrl: string;
     songs: Track[];
+    releases: ArtistRelease[];
     loading: boolean;
   } | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -2167,49 +2182,193 @@ export default function HomePage() {
               </div>
             </div>
 
+            <div className="flex flex-wrap gap-5 border-b border-[#d4af6a]/20">
+              {(
+                [
+                  { id: "songs", label: `Треки (${artistProfile.songs.length})` },
+                  {
+                    id: "album",
+                    label: `Альбомы (${artistProfile.releases.filter((r) => r.kind === "album").length})`,
+                  },
+                  {
+                    id: "ep",
+                    label: `EP (${artistProfile.releases.filter((r) => r.kind === "ep").length})`,
+                  },
+                  {
+                    id: "single",
+                    label: `Синглы (${artistProfile.releases.filter((r) => r.kind === "single").length})`,
+                  },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => {
+                    setArtistTab(tab.id);
+                    setSelectedRelease(null);
+                  }}
+                  className={`border-b-2 pb-2.5 text-xs font-bold uppercase tracking-widest transition ${
+                    artistTab === tab.id
+                      ? "border-[#fae8b8] text-[#fae8b8]"
+                      : "border-transparent text-[#9e8e70] hover:text-[#f4eee2]"
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
             {artistProfile.loading ? (
-              <p className="py-10 text-center text-xs text-[#9e8e70]">Загружаю треки...</p>
-            ) : artistProfile.songs.length === 0 ? (
-              <p className="py-10 text-center text-xs text-[#9e8e70]">
-                Треки этого исполнителя пока не найдены
-              </p>
-            ) : (
-              <div className="space-y-1.5">
-                {artistProfile.songs.map((song, idx) => (
+              <p className="py-10 text-center text-xs text-[#9e8e70]">Загружаю дискографию...</p>
+            ) : selectedRelease ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-4">
                   <button
-                    key={song.id}
                     type="button"
-                    onClick={() => void playArtistSong(song)}
-                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-transparent px-3 py-2.5 text-left transition hover:border-[#d4af6a]/30 hover:bg-[#17120b]"
+                    onClick={() => setSelectedRelease(null)}
+                    className="rounded-full border border-[#d4af6a]/35 px-3 py-1.5 text-xs text-[#fae8b8] hover:border-[#fae8b8]"
                   >
-                    <div className="flex min-w-0 items-center gap-3.5">
-                      <span className="w-5 shrink-0 text-right text-xs tabular-nums text-[#9e8e70]">
-                        {idx + 1}
-                      </span>
-                      {song.coverUrl ? (
-                        <img
-                          src={song.coverUrl}
-                          alt={song.title}
-                          className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
-                        />
-                      ) : (
-                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#18130c] text-xs text-[#d4af6a]">
-                          ♪
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        <div className="truncate text-sm font-semibold text-[#f4eee2]">
-                          {song.title}
-                        </div>
-                        <div className="truncate text-xs text-[#9e8e70]">{song.artist}</div>
-                      </div>
-                    </div>
-                    <span className="shrink-0 text-xs tabular-nums text-[#9e8e70]">
-                      {formatTime(song.durationMs)}
-                    </span>
+                    ← Назад к релизам
                   </button>
-                ))}
+                  {selectedRelease.release.coverUrl && (
+                    <img
+                      src={selectedRelease.release.coverUrl}
+                      alt={selectedRelease.release.title}
+                      className="h-14 w-14 rounded-xl border border-[#d4af6a]/30 object-cover"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-base font-bold text-[#fff6dc]">
+                      {selectedRelease.release.title}
+                    </div>
+                    <div className="text-xs text-[#9e8e70]">
+                      {selectedRelease.release.year ? `${selectedRelease.release.year} · ` : ""}
+                      {selectedRelease.release.trackCount} трек.
+                    </div>
+                  </div>
+                </div>
+
+                {selectedRelease.loading ? (
+                  <p className="py-8 text-center text-xs text-[#9e8e70]">Загружаю треклист...</p>
+                ) : selectedRelease.songs.length === 0 ? (
+                  <p className="py-8 text-center text-xs text-[#9e8e70]">
+                    Треки этого релиза не найдены
+                  </p>
+                ) : (
+                  <div className="space-y-1.5">
+                    {selectedRelease.songs.map((song, idx) => (
+                      <button
+                        key={song.id}
+                        type="button"
+                        onClick={() => void playArtistSong(song)}
+                        className="flex w-full items-center justify-between gap-4 rounded-xl border border-transparent px-3 py-2.5 text-left transition hover:border-[#d4af6a]/30 hover:bg-[#17120b]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3.5">
+                          <span className="w-5 shrink-0 text-right text-xs tabular-nums text-[#9e8e70]">
+                            {idx + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-[#f4eee2]">
+                              {song.title}
+                            </div>
+                            <div className="truncate text-xs text-[#9e8e70]">{song.artist}</div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs tabular-nums text-[#9e8e70]">
+                          {formatTime(song.durationMs)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
+            ) : artistTab === "songs" ? (
+              artistProfile.songs.length === 0 ? (
+                <p className="py-10 text-center text-xs text-[#9e8e70]">
+                  Треки этого исполнителя пока не найдены
+                </p>
+              ) : (
+                <div className="space-y-1.5">
+                  {artistProfile.songs.map((song, idx) => (
+                    <button
+                      key={song.id}
+                      type="button"
+                      onClick={() => void playArtistSong(song)}
+                      className="flex w-full items-center justify-between gap-4 rounded-xl border border-transparent px-3 py-2.5 text-left transition hover:border-[#d4af6a]/30 hover:bg-[#17120b]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3.5">
+                        <span className="w-5 shrink-0 text-right text-xs tabular-nums text-[#9e8e70]">
+                          {idx + 1}
+                        </span>
+                        {song.coverUrl ? (
+                          <img
+                            src={song.coverUrl}
+                            alt={song.title}
+                            className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#18130c] text-xs text-[#d4af6a]">
+                            ♪
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-sm font-semibold text-[#f4eee2]">
+                            {song.title}
+                          </div>
+                          <div className="truncate text-xs text-[#9e8e70]">{song.artist}</div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 text-xs tabular-nums text-[#9e8e70]">
+                        {formatTime(song.durationMs)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )
+            ) : (
+              (() => {
+                const list = artistProfile.releases.filter((r) => r.kind === artistTab);
+                if (list.length === 0) {
+                  return (
+                    <p className="py-10 text-center text-xs text-[#9e8e70]">
+                      В этом разделе пока пусто
+                    </p>
+                  );
+                }
+                return (
+                  <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                    {list.map((rel) => (
+                      <button
+                        key={rel.collectionId}
+                        type="button"
+                        onClick={() => void openArtistRelease(rel)}
+                        className="group flex flex-col text-left"
+                      >
+                        <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#d4af6a]/30 bg-[#12100c]">
+                          {rel.coverUrl ? (
+                            <img
+                              src={rel.coverUrl}
+                              alt={rel.title}
+                              className="h-full w-full object-cover transition group-hover:scale-105"
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-2xl text-[#d4af6a]">
+                              ♪
+                            </div>
+                          )}
+                        </div>
+                        <span className="mt-2 truncate text-xs font-semibold text-[#f4eee2]">
+                          {rel.title}
+                        </span>
+                        <span className="truncate text-[11px] text-[#9e8e70]">
+                          {rel.year ? `${rel.year} · ` : ""}
+                          {rel.trackCount} трек.
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                );
+              })()
             )}
           </main>
         ) : !currentTrack ? (
@@ -2309,6 +2468,7 @@ export default function HomePage() {
                       genre: "Исполнитель",
                       coverUrl: currentTrack.coverUrl || "",
                       songs: localSongs,
+                      releases: [],
                       loading: false,
                     });
                     setView("artist");
