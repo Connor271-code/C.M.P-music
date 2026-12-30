@@ -127,6 +127,57 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
     }
   }
 
+  async function handleSocialAuth(kind: "google" | "yandex" | "vk" | "telegram") {
+    const supabase = getSupabase();
+    if (!supabase) {
+      setStatus("Supabase не подключён");
+      return;
+    }
+    setBusy(true);
+    setStatus("");
+    try {
+      if (kind === "google") {
+        const { error } = await supabase.auth.signInWithOAuth({
+          provider: "google",
+          options: { redirectTo: window.location.origin },
+        });
+        if (error) setStatus(error.message);
+        return;
+      }
+
+      const customMap = {
+        yandex: {
+          label: "Яндекс ID",
+          provider: process.env.NEXT_PUBLIC_OAUTH_YANDEX?.trim() ?? "",
+        },
+        vk: {
+          label: "VK ID",
+          provider: process.env.NEXT_PUBLIC_OAUTH_VK?.trim() ?? "",
+        },
+        telegram: {
+          label: "Telegram",
+          provider: process.env.NEXT_PUBLIC_OAUTH_TELEGRAM?.trim() ?? "",
+        },
+      } as const;
+
+      const target = customMap[kind];
+      if (!target.provider) {
+        setStatus(
+          `Подключи ${target.label} в Supabase (Custom OAuth/OIDC) и задай NEXT_PUBLIC_OAUTH_${kind.toUpperCase()} в Vercel`,
+        );
+        return;
+      }
+
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: target.provider as "google",
+        options: { redirectTo: window.location.origin },
+      });
+      if (error) setStatus(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSaveNick(e: React.FormEvent) {
     e.preventDefault();
     const supabase = getSupabase();
@@ -235,6 +286,48 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
                 >
                   {busy ? "Подожди..." : mode === "login" ? "Войти" : "Создать аккаунт"}
                 </button>
+
+                <div className="pt-1">
+                  <div className="mb-2 flex items-center gap-2 text-[10px] uppercase tracking-wider text-[#9e8e70]">
+                    <span className="h-px flex-1 bg-[#d4af6a]/20" />
+                    <span>или через</span>
+                    <span className="h-px flex-1 bg-[#d4af6a]/20" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSocialAuth("google")}
+                      className="rounded-xl border border-[#d4af6a]/30 bg-[#141009] px-3 py-2 text-xs font-medium text-[#f4eee2] transition hover:border-[#fae8b8] disabled:opacity-50"
+                    >
+                      Google
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSocialAuth("yandex")}
+                      className="rounded-xl border border-[#d4af6a]/30 bg-[#141009] px-3 py-2 text-xs font-medium text-[#f4eee2] transition hover:border-[#fae8b8] disabled:opacity-50"
+                    >
+                      Яндекс
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSocialAuth("vk")}
+                      className="rounded-xl border border-[#d4af6a]/30 bg-[#141009] px-3 py-2 text-xs font-medium text-[#f4eee2] transition hover:border-[#fae8b8] disabled:opacity-50"
+                    >
+                      VK
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleSocialAuth("telegram")}
+                      className="rounded-xl border border-[#d4af6a]/30 bg-[#141009] px-3 py-2 text-xs font-medium text-[#f4eee2] transition hover:border-[#fae8b8] disabled:opacity-50"
+                    >
+                      Telegram
+                    </button>
+                  </div>
+                </div>
               </form>
             </div>
           )}
