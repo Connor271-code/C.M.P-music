@@ -1,0 +1,299 @@
+import { NextResponse } from "next/server";
+import type { Innertube } from "youtubei.js";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 60;
+
+const INVIDIOUS = [
+  "https://yt.chocolatemoo53.com",
+  "https://invidious.nerdvpn.de",
+  "https://invidious.tiekoetter.com",
+  "https://inv.nadeko.net",
+  "https://invidious.f5.si",
+  "https://invidious.privacyredirect.com",
+  "https://iv.melmac.space",
+  "https://invidious.jing.rocks",
+  "https://inv.tux.pizza",
+  "https://invidious.reallyaweso.me",
+  "https://yt.artemislena.eu",
+  "https://invidious.einfachzocken.eu",
+  "https://inv.us.projectsegfau.lt",
+  "https://invidious.lunivers.trade",
+  "https://invidious.materialio.us",
+  "https://inv.zzls.xyz",
+  "https://invidious.perennialte.ch",
+  "https://yt.drgnz.club",
+  "https://inv.tokhmi.xyz",
+  "https://vid.puffyan.us",
+];
+
+const PIPED = [
+  "https://pipedapi.kavin.rocks",
+  "https://pipedapi.adminforge.de",
+  "https://api.piped.private.coffee",
+  "https://pipedapi.drgns.space",
+  "https://pipedapi.reallyaweso.me",
+  "https://pipedapi.leptons.xyz",
+  "https://piped-api.lunar.icu",
+  "https://pipedapi.darkness.services",
+  "https://pipedapi.ducks.party",
+  "https://pipedapi.nosebs.ru",
+  "https://pipedapi.orangenet.cc",
+  "https://pipedapi.vyper.me",
+  "https://piped-api.privacy.com.de",
+  "https://pipedapi.astartes.life",
+];
+
+const COBALT = [
+  "https://cobalt-api.kwiatekmiki.com",
+  "https://cobalt-api.ayo.tf",
+  "https://cobalt-backend.canine.tools",
+  "https://api.cobalt.best",
+  "https://cobalt.255x.ru",
+  "https://co.eepy.today",
+  "https://api.cobalt.tools",
+];
+
+async function checkAudioUrl(url: string): Promise<string> {
+  try {
+    const res = await fetch(url, {
+      headers: { Range: "bytes=0-1023" },
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    await res.body?.cancel().catch(() => {});
+    return `${res.status}:${(res.headers.get("content-type") ?? "").split(";")[0]}`;
+  } catch (err) {
+    return `err:${String(err instanceof Error ? err.message : err).slice(0, 40)}`;
+  }
+}
+
+async function probeInvidious(base: string, videoId: string) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`${base}/api/v1/videos/${videoId}`, {
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return { base, ok: false, status: res.status, ms: Date.now() - t0 };
+    }
+    const data = (await res.json()) as {
+      adaptiveFormats?: Array<{ itag?: string | number; type?: string; url?: string; bitrate?: string }>;
+      formatStreams?: Array<{ itag?: string; type?: string; url?: string }>;
+    };
+    const audio = (data.adaptiveFormats ?? []).filter(
+      (f) => (f.type ?? "").startsWith("audio/") && f.url,
+    );
+    const pick =
+      audio.find((f) => String(f.itag) === "140") ??
+      audio.find((f) => (f.type ?? "").includes("mp4")) ??
+      audio[0];
+    if (!pick?.url) {
+      return {
+        base,
+        ok: false,
+        status: res.status,
+        ms: Date.now() - t0,
+        note: `no_audio adaptive=${data.adaptiveFormats?.length ?? 0}`,
+      };
+    }
+    const host = (() => {
+      try {
+        return new URL(pick.url).host;
+      } catch {
+        return "badurl";
+      }
+    })();
+    const range = await checkAudioUrl(pick.url);
+    return {
+      base,
+      ok: true,
+      status: res.status,
+      ms: Date.now() - t0,
+      itag: pick.itag,
+      type: (pick.type ?? "").slice(0, 30),
+      host,
+      range,
+      urlStart: pick.url.slice(0, 60),
+    };
+  } catch (err) {
+    return {
+      base,
+      ok: false,
+      ms: Date.now() - t0,
+      error: String(err instanceof Error ? err.message : err).slice(0, 80),
+    };
+  }
+}
+
+async function probePiped(base: string, videoId: string) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(`${base}/streams/${videoId}`, {
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
+    if (!res.ok) {
+      await res.body?.cancel().catch(() => {});
+      return { base, ok: false, status: res.status, ms: Date.now() - t0 };
+    }
+    const data = (await res.json()) as {
+      audioStreams?: Array<{ itag?: number; mimeType?: string; url?: string; bitrate?: number; contentLength?: number }>;
+    };
+    const audio = (data.audioStreams ?? []).filter((f) => f.url);
+    const pick =
+      audio.find((f) => f.itag === 140) ??
+      audio.find((f) => (f.mimeType ?? "").includes("mp4")) ??
+      audio[0];
+    if (!pick?.url) {
+      return { base, ok: false, status: res.status, ms: Date.now() - t0, note: "no_audio" };
+    }
+    const host = (() => {
+      try {
+        return new URL(pick.url).host;
+      } catch {
+        return "badurl";
+      }
+    })();
+    const range = await checkAudioUrl(pick.url);
+    return {
+      base,
+      ok: true,
+      status: res.status,
+      ms: Date.now() - t0,
+      itag: pick.itag,
+      mime: (pick.mimeType ?? "").slice(0, 30),
+      host,
+      range,
+      urlStart: pick.url.slice(0, 60),
+    };
+  } catch (err) {
+    return {
+      base,
+      ok: false,
+      ms: Date.now() - t0,
+      error: String(err instanceof Error ? err.message : err).slice(0, 80),
+    };
+  }
+}
+
+async function probeCobalt(base: string, videoId: string) {
+  const t0 = Date.now();
+  try {
+    const res = await fetch(base, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      body: JSON.stringify({ url: `https://www.youtube.com/watch?v=${videoId}`, downloadMode: "audio" }),
+      signal: AbortSignal.timeout(8000),
+      cache: "no-store",
+    });
+    const text = await res.text();
+    let host = "";
+    let range = "";
+    try {
+      const j = JSON.parse(text) as { url?: string; status?: string; error?: { code?: string } };
+      if (j.url && j.status !== "error") {
+        try {
+          host = new URL(j.url).host;
+        } catch {
+          host = "badurl";
+        }
+        range = await checkAudioUrl(j.url);
+      }
+      return { base, status: res.status, ms: Date.now() - t0, cobalt: j.status, err: j.error?.code, host, range };
+    } catch {
+      return { base, status: res.status, ms: Date.now() - t0, body: text.slice(0, 80) };
+    }
+  } catch (err) {
+    return {
+      base,
+      ms: Date.now() - t0,
+      error: String(err instanceof Error ? err.message : err).slice(0, 80),
+    };
+  }
+}
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const videoId = searchParams.get("v") ?? "x1ZtIVuHph0";
+  const parts = (searchParams.get("parts") ?? "clients,inv,piped,cobalt").split(",");
+  const out: Record<string, unknown> = {
+    region: req.headers.get("x-vercel-id") ?? "",
+    videoId,
+    startedAt: new Date().toISOString(),
+  };
+
+  if (parts.includes("clients")) {
+    const { Innertube } = await import("youtubei.js");
+    const clients = [
+      "ANDROID_VR",
+      "VISIONOS",
+      "IOS",
+      "TV",
+      "TV_SIMPLY",
+      "WEB",
+      "MWEB",
+      "ANDROID",
+      "YTMUSIC",
+      "YTSTUDIO_ANDROID",
+      "WEB_CREATOR",
+      "WEB_EMBEDDED",
+      "TV_EMBEDDED",
+      "YTKIDS",
+    ];
+    const results: Record<string, unknown> = {};
+    await Promise.allSettled(
+      clients.map(async (client) => {
+        const t0 = Date.now();
+        try {
+          const yt: Innertube = await Innertube.create({ retrieve_player: true });
+          const info = await yt.getInfo(videoId, { client: client as never });
+          const status = info.playability_status?.status ?? "unknown";
+          const reason = (info.playability_status?.reason ?? "").slice(0, 70);
+          const formats = info.streaming_data?.adaptive_formats ?? [];
+          const audio = formats.filter((f) => (f.mime_type ?? "").startsWith("audio/"));
+          let decipher = "";
+          const fmt = audio.find((f) => f.itag === 140) ?? audio[0];
+          if (fmt) {
+            try {
+              const u = await fmt.decipher(yt.session.player);
+              decipher = u ? `url:${new URL(u).host}:${u.length}` : "empty";
+            } catch (e) {
+              decipher = `err:${String(e instanceof Error ? e.message : e).slice(0, 50)}`;
+            }
+          }
+          results[client] = {
+            status,
+            reason,
+            audioItags: audio.map((f) => f.itag),
+            decipher,
+            ms: Date.now() - t0,
+          };
+        } catch (e) {
+          results[client] = {
+            error: String(e instanceof Error ? e.message : e).replace(/\s+/g, " ").slice(0, 90),
+            ms: Date.now() - t0,
+          };
+        }
+      }),
+    );
+    out.clients = results;
+  }
+
+  if (parts.includes("inv")) {
+    out.invidious = await Promise.all(INVIDIOUS.map((b) => probeInvidious(b, videoId)));
+  }
+  if (parts.includes("piped")) {
+    out.piped = await Promise.all(PIPED.map((b) => probePiped(b, videoId)));
+  }
+  if (parts.includes("cobalt")) {
+    out.cobalt = await Promise.all(COBALT.map((b) => probeCobalt(b, videoId)));
+  }
+
+  return NextResponse.json(out);
+}
