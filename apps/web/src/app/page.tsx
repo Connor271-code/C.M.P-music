@@ -628,16 +628,7 @@ export default function HomePage() {
         return [...fresh, ...prev];
       });
 
-      const firstFullEmbed = await resolveFullYouTubeEmbed(songs[0].artist, songs[0].title);
-      const firstFullTrack: Track = { ...songs[0], audioUrl: "embed:" + firstFullEmbed };
-      setTracks((prev) =>
-        prev.map((t) =>
-          makeTrackKey(t.title, t.artist) === makeTrackKey(songs[0].title, songs[0].artist)
-            ? firstFullTrack
-            : t,
-        ),
-      );
-      await selectTrack(firstFullTrack, 0, true);
+      await selectTrack(songs[0], 0, true);
 
       const foundLrc = await fetchLyricsFromLrcLib(
         songs[0].title,
@@ -659,16 +650,6 @@ export default function HomePage() {
       // ошибка сети при загрузке треков артиста
     }
   }
-
-  useEffect(() => {
-    if (!currentTrack || !currentTrack.audioUrl.startsWith("embed:")) return;
-    const startedAt = Date.now();
-    pushSync(currentTrack, 0, true);
-    const embedHeartbeat = window.setInterval(() => {
-      pushSync(currentTrack, Date.now() - startedAt, true);
-    }, 4_000);
-    return () => window.clearInterval(embedHeartbeat);
-  }, [currentTrack?.id, currentTrack?.audioUrl]);
 
   useEffect(() => {
     if (currentTrack && isPlaying) {
@@ -1624,7 +1605,7 @@ export default function HomePage() {
                   >
                     {isCurrentArtistFollowed ? "В подписках ✓" : "+ Подписаться"}
                   </button>
-                  {!currentTrack.audioUrl.startsWith("embed:") && (
+                  {!currentTrack.audioUrl.startsWith("embed:") ? (
                     <button
                       onClick={() => {
                         void (async () => {
@@ -1636,7 +1617,9 @@ export default function HomePage() {
                           );
                           setTracks((prev) =>
                             prev.map((t) =>
-                              t.id === currentTrack.id ? { ...t, audioUrl: "embed:" + embed } : t,
+                              t.id === currentTrack.id
+                                ? { ...t, album: t.audioUrl, audioUrl: "embed:" + embed }
+                                : t,
                             ),
                           );
                         })();
@@ -1645,6 +1628,24 @@ export default function HomePage() {
                     >
                       Полная версия (YT)
                     </button>
+                  ) : (
+                    currentTrack.album?.startsWith("http") && (
+                      <button
+                        onClick={() => {
+                          const restored: Track = {
+                            ...currentTrack,
+                            audioUrl: currentTrack.album!,
+                          };
+                          setTracks((prev) =>
+                            prev.map((t) => (t.id === currentTrack.id ? restored : t)),
+                          );
+                          void selectTrack(restored, 0, true);
+                        }}
+                        className="rounded-full border border-[#d4af6a]/50 bg-[#1f180c] px-4 py-1 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+                      >
+                        Вернуть аудио
+                      </button>
+                    )
                   )}
                 </div>
               </div>
