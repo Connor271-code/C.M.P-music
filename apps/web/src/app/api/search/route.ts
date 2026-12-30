@@ -37,7 +37,7 @@ export async function GET(req: Request) {
       country: "RU",
       limit: "8",
     });
-    const endpoint = ["https://apple.com", "search?" + query.toString()].join("/");
+    const endpoint = ["https://itunes.apple.com", "search?" + query.toString()].join("/");
     const res = await fetch(endpoint, { cache: "no-store" });
     if (!res.ok) {
       return NextResponse.json({ tracks: [] });
