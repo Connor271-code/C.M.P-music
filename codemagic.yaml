@@ -11,9 +11,9 @@ workflows:
           set -e
           npm install -g pnpm@9
           if [ ! -f "$HOME/.cargo/env" ]; then
-            curl --proto '=https' --tlsv1.2 -sSf https://rustup.rs | sh -s -- -y --default-toolchain stable
+            curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain stable
           fi
-          source "$HOME/.cargo/env"
+          . "$HOME/.cargo/env"
           rustup target add aarch64-linux-android
       - name: Install Android NDK 27
         script: |
@@ -27,7 +27,7 @@ workflows:
       - name: Install JS deps and build APK
         script: |
           set -e
-          source "$HOME/.cargo/env"
+          . "$HOME/.cargo/env"
           SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
           export ANDROID_HOME="$SDK_DIR"
           export ANDROID_SDK_ROOT="$SDK_DIR"
