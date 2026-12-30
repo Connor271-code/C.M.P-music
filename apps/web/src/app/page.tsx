@@ -661,6 +661,16 @@ export default function HomePage() {
   }
 
   useEffect(() => {
+    if (!currentTrack || !currentTrack.audioUrl.startsWith("embed:")) return;
+    const startedAt = Date.now();
+    pushSync(currentTrack, 0, true);
+    const embedHeartbeat = window.setInterval(() => {
+      pushSync(currentTrack, Date.now() - startedAt, true);
+    }, 4_000);
+    return () => window.clearInterval(embedHeartbeat);
+  }, [currentTrack?.id, currentTrack?.audioUrl]);
+
+  useEffect(() => {
     if (currentTrack && isPlaying) {
       pushSync(currentTrack, positionMs, false);
       const key = makeTrackKey(currentTrack.title, currentTrack.artist);
@@ -766,6 +776,7 @@ export default function HomePage() {
 
     countedPlayKeyRef.current = "";
 
+    pushSync(track, startAtMs, true);
     if (track.audioUrl && !track.audioUrl.startsWith("embed:") && engineRef.current) {
       const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
       await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
