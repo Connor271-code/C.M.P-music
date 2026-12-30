@@ -1,0 +1,137 @@
+"use client";
+
+import { useEffect, useRef } from "react";
+
+interface YtPlayerInstance {
+  playVideo: () => void;
+  pauseVideo: () => void;
+  seekTo: (seconds: number, allowSeekAhead: boolean) => void;
+  setVolume: (vol: number) => void;
+  getCurrentTime: () => number;
+  getDuration: () => number;
+  destroy: () => void;
+}
+
+interface YtNamespace {
+  Player: new (
+    el: HTMLElement,
+    opts: {
+      videoId: string;
+      width?: string;
+      height?: string;
+      playerVars?: Record<string, number | string>;
+      events?: {
+        onReady?: (e: { target: YtPlayerInstance }) => void;
+        onStateChange?: (e: { data: number }) => void;
+        onError?: () => void;
+      };
+    },
+  ) => YtPlayerInstance;
+}
+
+declare global {
+  interface Window {
+    YT?: YtNamespace;
+    onYouTubeIframeAPIReady?: () => void;
+  }
+}
+
+function loadYtApi(): Promise<YtNamespace> {
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  return new Promise((resolve) => {
+    const prev = window.onYouTubeIframeAPIReady;
+    window.onYouTubeIframeAPIReady = () => {
+      prev?.();
+      if (window.YT) resolve(window.YT);
+    };
+    if (!document.querySelector('script[src*="iframe_api"]')) {
+      const tag = document.createElement("script");
+      tag.src = "https://www." + "youtube.com" + "/iframe_api";
+      document.head.appendChild(tag);
+    }
+  });
+}
+
+interface Props {
+  videoId: string;
+  volume: number;
+  command: { seq: number; type: "play" | "pause" | "seek"; posMs?: number } | null;
+  onProgress: (posMs: number, durationMs: number, playing: boolean) => void;
+  onEnded: () => void;
+  onFallback: () => void;
+}
+
+export function YouTubeFullPlayer({
+  videoId,
+  volume,
+  command,
+  onProgress,
+  onEnded,
+  onFallback,
+}: Props) {
+  const hostRef = useRef<HTMLDivElement | null>(null);
+  const instanceRef = useRef<YtPlayerInstance | null>(null);
+  const playingRef = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+
+    void loadYtApi().then((YT) => {
+      if (cancelled || !hostRef.current) return;
+      hostRef.current.innerHTML = "";
+      const mount = document.createElement("div");
+      hostRef.current.appendChild(mount);
+
+      const player = new YT.Player(mount, {
+        videoId,
+        width: "100%",
+        height: "100%",
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        events: {
+          onReady: (e) => {
+            e.target.setVolume(Math.round(volume * 100));
+            e.target.playVideo();
+          },
+          onStateChange: (e) => {
+            playingRef.current = e.data === 1;
+            if (e.data === 0) onEnded();
+          },
+          onError: () => onFallback(),
+        },
+      });
+      instanceRef.current = player;
+
+      timer = window.setInterval(() => {
+        const p = instanceRef.current;
+        if (!p || typeof p.getCurrentTime !== "function") return;
+        const pos = Math.floor((p.getCurrentTime() || 0) * 1000);
+        const dur = Math.floor((p.getDuration() || 0) * 1000);
+        onProgress(pos, dur, playingRef.current);
+      }, 400);
+    });
+
+    return () => {
+      cancelled = true;
+      if (timer) window.clearInterval(timer);
+      instanceRef.current?.destroy();
+      instanceRef.current = null;
+    };
+  }, [videoId]);
+
+  useEffect(() => {
+    instanceRef.current?.setVolume?.(Math.round(volume * 100));
+  }, [volume]);
+
+  useEffect(() => {
+    const p = instanceRef.current;
+    if (!command || !p) return;
+    if (command.type === "play") p.playVideo?.();
+    if (command.type === "pause") p.pauseVideo?.();
+    if (command.type === "seek" && typeof command.posMs === "number") {
+      p.seekTo?.(command.posMs / 1000, true);
+    }
+  }, [command]);
+
+  return <div ref={hostRef} className="h-full w-full" />;
+}

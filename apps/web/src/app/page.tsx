@@ -11,6 +11,7 @@ import {
 import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
 import { AuthBar } from "../components/AuthBar";
+import { YouTubeFullPlayer } from "../components/YouTubeFullPlayer";
 import {
   fetchCloudProfile,
   saveCloudProfile,
@@ -108,6 +109,13 @@ async function resolveFullYouTubeEmbed(artist: string, title: string): Promise<s
     // запасной вариант ниже
   }
   return "https://" + host + "/embed?listType=search&autoplay=1&list=" + encodeURIComponent(q);
+}
+
+function extractYtVideoId(audioUrl: string): string | null {
+  if (!audioUrl.startsWith("embed:")) return null;
+  const raw = audioUrl.slice(6);
+  const m = raw.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
+  return m ? m[1] : null;
 }
 
 function parseExternalMusicUrl(raw: string): {
@@ -274,6 +282,7 @@ export default function HomePage() {
   const [isPlaying, setIsPlaying] = useState(false);
   const [positionMs, setPositionMs] = useState(0);
   const [volume, setVolume] = useState(0.75);
+  const [ytCmd, setYtCmd] = useState<{ seq: number; type: "play" | "pause" | "seek"; posMs?: number } | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [catalogArtists, setCatalogArtists] = useState<
     Array<{ id: number; name: string; genre: string; coverUrl: string }>
@@ -662,7 +671,18 @@ export default function HomePage() {
         return [...fresh, ...prev];
       });
 
-      await selectTrack(songs[0], 0, true);
+      const firstEmbed = await resolveFullYouTubeEmbed(songs[0].artist, songs[0].title);
+      const firstFull: Track = firstEmbed.includes("/embed/")
+        ? { ...songs[0], album: songs[0].audioUrl, audioUrl: "embed:" + firstEmbed }
+        : songs[0];
+      setTracks((prev) =>
+        prev.map((t) =>
+          makeTrackKey(t.title, t.artist) === makeTrackKey(songs[0].title, songs[0].artist)
+            ? firstFull
+            : t,
+        ),
+      );
+      await selectTrack(firstFull, 0, true);
 
       const foundLrc = await fetchLyricsFromLrcLib(
         songs[0].title,
@@ -885,7 +905,15 @@ export default function HomePage() {
   }
 
   async function togglePlay() {
-    if (!currentTrack?.audioUrl || !engineRef.current) return;
+    if (!currentTrack?.audioUrl) return;
+    if (extractYtVideoId(currentTrack.audioUrl)) {
+      const nextType = isPlaying ? "pause" : "play";
+      setYtCmd({ seq: Date.now(), type: nextType });
+      setIsPlaying(!isPlaying);
+      pushSync(currentTrack, positionMs, true);
+      return;
+    }
+    if (!engineRef.current) return;
     if (isPlaying) {
       await engineRef.current.pause();
       setIsPlaying(false);
@@ -1643,7 +1671,37 @@ export default function HomePage() {
           <main className="grid gap-6 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
             <div className="flex flex-col items-center gap-5 md:sticky md:top-24 md:self-start">
               <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
-                {currentTrack.audioUrl.startsWith("embed:") ? (
+                {extractYtVideoId(currentTrack.audioUrl) ? (
+                  <YouTubeFullPlayer
+                    videoId={extractYtVideoId(currentTrack.audioUrl)!}
+                    volume={volume}
+                    command={ytCmd}
+                    onProgress={(pos, dur, playing) => {
+                      setPositionMs(pos);
+                      setIsPlaying(playing);
+                      if (dur > 0 && Math.abs(dur - currentTrack.durationMs) > 2000) {
+                        setTracks((prev) =>
+                          prev.map((t) =>
+                            t.id === currentTrack.id ? { ...t, durationMs: dur } : t,
+                          ),
+                        );
+                      }
+                    }}
+                    onEnded={() => nextTrackRef.current()}
+                    onFallback={() => {
+                      if (currentTrack.album?.startsWith("http")) {
+                        const fallbackTrack: Track = {
+                          ...currentTrack,
+                          audioUrl: currentTrack.album,
+                        };
+                        setTracks((prev) =>
+                          prev.map((t) => (t.id === currentTrack.id ? fallbackTrack : t)),
+                        );
+                        void selectTrack(fallbackTrack, 0, true);
+                      }
+                    }}
+                  />
+                ) : currentTrack.audioUrl.startsWith("embed:") ? (
                   <iframe
                     src={currentTrack.audioUrl.slice(6)}
                     title={currentTrack.title}
@@ -1915,7 +1973,11 @@ export default function HomePage() {
             onChange={(e) => {
               const next = Number(e.target.value);
               setPositionMs(next);
-              void engineRef.current?.seek(next);
+              if (currentTrack && extractYtVideoId(currentTrack.audioUrl)) {
+                setYtCmd({ seq: Date.now(), type: "seek", posMs: next });
+              } else {
+                void engineRef.current?.seek(next);
+              }
               if (currentTrack) pushSync(currentTrack, next, true);
             }}
             aria-label="Перемотка"
