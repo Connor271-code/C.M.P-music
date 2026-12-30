@@ -1,13 +1,70 @@
 import type { AudioEngine, Track } from "./index";
 
+export interface CmpPresencePayload {
+  title: string;
+  artist: string;
+  album: string;
+  coverUrl: string;
+  isPlaying: boolean;
+  positionMs: number;
+  durationMs: number;
+  updatedAt: number;
+}
+
+declare global {
+  interface Window {
+    __CMP_PRESENCE__?: CmpPresencePayload | null;
+  }
+}
+
 export function createWebAudioEngine(): AudioEngine {
   const audio = new Audio();
   audio.preload = "auto";
   audio.preservesPitch = true;
 
+  let activeTrack: Track | null = null;
   let audioCtx: AudioContext | null = null;
   let gainNode: GainNode | null = null;
   let targetGain = 0.72;
+
+  function publishPresence(isPlaying: boolean) {
+    if (typeof window === "undefined") return;
+    if (!activeTrack) {
+      window.__CMP_PRESENCE__ = null;
+      return;
+    }
+
+    const durationSec = Number.isFinite(audio.duration) && audio.duration > 0
+      ? audio.duration
+      : activeTrack.durationMs / 1000;
+    const positionSec = Math.min(Math.max(0, audio.currentTime || 0), durationSec || 0);
+
+    window.__CMP_PRESENCE__ = {
+      title: activeTrack.title,
+      artist: activeTrack.artist,
+      album: activeTrack.album ?? "C.M.P Music",
+      coverUrl: activeTrack.coverUrl ?? "",
+      isPlaying,
+      positionMs: Math.floor(positionSec * 1000),
+      durationMs: Math.floor(durationSec * 1000),
+      updatedAt: Date.now(),
+    };
+
+    if ("mediaSession" in navigator) {
+      navigator.mediaSession.playbackState = isPlaying ? "playing" : "paused";
+      if (typeof navigator.mediaSession.setPositionState === "function" && durationSec > 0) {
+        try {
+          navigator.mediaSession.setPositionState({
+            duration: durationSec,
+            playbackRate: audio.playbackRate || 1,
+            position: positionSec,
+          });
+        } catch {
+          // пропускаем до полной загрузки метаданных
+        }
+      }
+    }
+  }
 
   function ensureAudioGraph() {
     if (audioCtx) {
@@ -16,7 +73,9 @@ export function createWebAudioEngine(): AudioEngine {
       }
       return;
     }
-    const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const Ctx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!Ctx) return;
 
     audioCtx = new Ctx();
@@ -36,12 +95,19 @@ export function createWebAudioEngine(): AudioEngine {
     gainNode.connect(audioCtx.destination);
   }
 
+  audio.addEventListener("play", () => publishPresence(true));
+  audio.addEventListener("pause", () => publishPresence(false));
+  audio.addEventListener("timeupdate", () => publishPresence(!audio.paused));
+  audio.addEventListener("ended", () => publishPresence(false));
+
   return {
     async load(track: Track, autoPlay = true) {
+      activeTrack = track;
       audio.pause();
       audio.currentTime = 0;
       audio.src = track.audioUrl;
       audio.load();
+
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
@@ -49,7 +115,11 @@ export function createWebAudioEngine(): AudioEngine {
           album: track.album ?? "C.M.P Music",
           artwork: track.coverUrl ? [{ src: track.coverUrl, sizes: "512x512" }] : [],
         });
+        navigator.mediaSession.setActionHandler("play", () => void audio.play());
+        navigator.mediaSession.setActionHandler("pause", () => audio.pause());
       }
+
+      publishPresence(false);
       if (autoPlay) {
         ensureAudioGraph();
         await audio.play();
@@ -64,6 +134,7 @@ export function createWebAudioEngine(): AudioEngine {
     },
     async seek(positionMs: number) {
       audio.currentTime = Math.max(0, positionMs / 1000);
+      publishPresence(!audio.paused);
     },
     setVolume(volume: number) {
       const clamped = Math.min(1, Math.max(0, volume));
