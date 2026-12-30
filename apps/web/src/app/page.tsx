@@ -95,11 +95,19 @@ function normalizeTgHref(raw: string): string {
   return "https://t.me" + trimmed.replace(/^@/, "");
 }
 
-async function resolveFullYouTubeEmbed(artist: string, title: string): Promise<string> {
-  const q = [artist, title, "audio"].filter(Boolean).join(" ").trim();
+async function resolveFullYouTubeEmbed(
+  artist: string,
+  title: string,
+  durationMs = 0,
+): Promise<string> {
+  const q = [artist, title].filter(Boolean).join(" ").trim();
   const host = "www." + "youtube.com";
+  const params = new URLSearchParams({ q });
+  if (durationMs > 30_000) {
+    params.set("durationSec", String(Math.round(durationMs / 1000)));
+  }
   try {
-    const res = await fetch("/api/yt?q=" + encodeURIComponent(q), { cache: "no-store" });
+    const res = await fetch("/api/yt?" + params.toString(), { cache: "no-store" });
     if (res.ok) {
       const data = (await res.json()) as { videoId?: string | null };
       if (data.videoId) {
@@ -109,7 +117,12 @@ async function resolveFullYouTubeEmbed(artist: string, title: string): Promise<s
   } catch {
     // запасной вариант ниже
   }
-  return "https://" + host + "/embed?listType=search&autoplay=1&list=" + encodeURIComponent(q);
+  return (
+    "https://" +
+    host +
+    "/embed?listType=search&autoplay=1&list=" +
+    encodeURIComponent(q + " Topic audio")
+  );
 }
 
 function isDemoPreviewUrl(url: string): boolean {
@@ -729,7 +742,7 @@ export default function HomePage() {
         ? Promise.resolve(song.lrcRaw)
         : fetchLyricsFromLrcLib(song.title, song.artist, song.durationMs, song.album),
       needFullResolve
-        ? resolveFullYouTubeEmbed(song.artist, song.title)
+        ? resolveFullYouTubeEmbed(song.artist, song.title, song.durationMs)
         : Promise.resolve(""),
     ]);
 
