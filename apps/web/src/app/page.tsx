@@ -3144,6 +3144,17 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+      <div
+        id="cmp-mobile-deep-search-fab"
+        style={{ position: "fixed", left: 10, bottom: 152, zIndex: 45 }}
+        className="md:hidden"
+      >
+        <DeepSearchModal
+          label="Поиск+"
+          onPlayTrack={(t: Track) => void playArtistSong(t)}
+          buttonClassName="rounded-full border border-[#d4af6a]/65 bg-[#120e08]/95 px-3.5 py-2 text-xs font-semibold text-[#fae8b8] shadow-lg backdrop-blur"
+        />
+      </div>
       <YtmPlayerSheet
         open={sheetOpen}
         track={currentTrack}
