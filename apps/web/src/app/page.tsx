@@ -747,7 +747,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[290px_1fr]">
+      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[360px_1fr]">
         <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-[#080706] p-5 lg:border-r lg:border-b-0">
           <div>
             <div className="mb-3 flex items-center justify-between">
@@ -761,7 +761,7 @@ export default function HomePage() {
             </div>
 
             <div className="overflow-hidden rounded-2xl border border-[#d4af6a]/35 bg-[#100d09]">
-              <div className="relative h-24 w-full bg-[linear-gradient(125deg,#2a2113,#110e09_60%,#21190e)]">
+              <div className="relative h-36 w-full bg-[linear-gradient(125deg,#2a2113,#110e09_60%,#21190e)]">
                 {profile.bannerUrl && (
                   <img
                     src={profile.bannerUrl}
@@ -780,11 +780,11 @@ export default function HomePage() {
                 </label>
               </div>
 
-              <div className="relative px-3.5 pt-8 pb-3.5 text-xs">
+              <div className="relative px-5 pt-12 pb-5 text-sm">
                 <img
                   src="/cmp-avatar.png"
                   alt="Аватар"
-                  className="absolute -top-7 left-3.5 h-14 w-14 rounded-full border-2 border-[#080706] object-cover ring-1 ring-[#d4af6a]/70"
+                  className="absolute -top-10 left-5 h-20 w-20 rounded-full border-2 border-[#080706] object-cover ring-2 ring-[#d4af6a]/75"
                 />
 
                 {editingProfile ? (
@@ -811,7 +811,7 @@ export default function HomePage() {
                   </div>
                 ) : (
                   <div className="space-y-2">
-                    <div className="flex gap-3 text-[11px] text-[#9e8e70]">
+                    <div className="flex gap-4 text-xs text-[#9e8e70]">
                       <span>
                         <strong className="text-[#fae8b8]">{tracks.length}</strong> треков
                       </span>
@@ -824,7 +824,7 @@ export default function HomePage() {
                       </span>
                     </div>
 
-                    <div className="space-y-1 border-t border-[#d4af6a]/15 pt-2 text-[11px]">
+                    <div className="space-y-1.5 border-t border-[#d4af6a]/15 pt-3 text-xs">
                       <div className="truncate">
                         <span className="text-[#9e8e70]">Любимый исполнитель: </span>
                         <span className="text-[#f4eee2]">{favoriteArtist || "—"}</span>
@@ -836,7 +836,7 @@ export default function HomePage() {
                     </div>
 
                     {profile.bio && (
-                      <p className="border-t border-[#d4af6a]/15 pt-2 text-[11px] leading-relaxed text-[#f4eee2]/85">
+                      <p className="border-t border-[#d4af6a]/15 pt-3 text-xs leading-relaxed text-[#f4eee2]/85">
                         {profile.bio}
                       </p>
                     )}
