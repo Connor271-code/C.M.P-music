@@ -1265,67 +1265,96 @@ export default function HomePage() {
 
     let cancelled = false;
     const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
-    const params = new URLSearchParams({
-      term: recSeedArtist,
-      media: "music",
-      entity: "song",
-      country: "RU",
-      limit: "15",
-    });
 
-    void fetch(itunesBase + "?" + params.toString())
-      .then((res) => (res.ok ? res.json() : null))
-      .then(
-        (
-          data: {
-            results?: Array<{
-              trackId?: number;
-              trackName?: string;
-              artistName?: string;
-              collectionName?: string;
-              trackTimeMillis?: number;
-              previewUrl?: string;
-              artworkUrl100?: string;
-            }>;
-          } | null,
-        ) => {
-          if (cancelled) return;
-          const seedLow = recSeedArtist.toLowerCase();
-          const curKey = currentTrack
-            ? makeTrackKey(currentTrack.title, currentTrack.artist)
-            : "";
-          const seen = new Set<string>();
-          const items: Track[] = [];
+    void (async () => {
+      try {
+        const seedLow = recSeedArtist.toLowerCase();
+        const artistParams = new URLSearchParams({
+          term: recSeedArtist,
+          media: "music",
+          entity: "musicArtist",
+          country: "RU",
+          limit: "3",
+        });
+        const artistRes = await fetch(itunesBase + "?" + artistParams.toString());
+        const artistData = artistRes.ok
+          ? ((await artistRes.json()) as {
+              results?: Array<{ artistName?: string; primaryGenreName?: string }>;
+            })
+          : null;
 
-          for (const item of data?.results ?? []) {
-            if (!item.trackName || !item.artistName || !item.previewUrl) continue;
-            const t: Track = {
-              id: "rec-" + String(item.trackId ?? Math.random()),
-              title: item.trackName.trim(),
-              artist: item.artistName.trim(),
-              album: (item.collectionName ?? "").trim(),
-              durationMs: item.trackTimeMillis ?? 30_000,
-              audioUrl: item.previewUrl,
-              coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
-            };
-            const k = makeTrackKey(t.title, t.artist);
-            if (k === curKey || seen.has(k)) continue;
-            seen.add(k);
-            items.push(t);
+        const genre =
+          artistData?.results?.find((r) => r.primaryGenreName)?.primaryGenreName?.trim() ||
+          "Hip-Hop/Rap";
+
+        const isCyrillicScene = /[а-яё]/i.test(
+          [currentTrack?.title ?? "", ...recentTracks.slice(0, 4).map((t) => t.title)].join(" "),
+        );
+        const searchTerm = isCyrillicScene ? `${genre} русский` : genre;
+
+        const songParams = new URLSearchParams({
+          term: searchTerm,
+          media: "music",
+          entity: "song",
+          country: "RU",
+          limit: "40",
+        });
+        const songRes = await fetch(itunesBase + "?" + songParams.toString());
+        if (!songRes.ok || cancelled) return;
+
+        const songData = (await songRes.json()) as {
+          results?: Array<{
+            trackId?: number;
+            trackName?: string;
+            artistName?: string;
+            collectionName?: string;
+            trackTimeMillis?: number;
+            previewUrl?: string;
+            artworkUrl100?: string;
+          }>;
+        };
+
+        const seenTracks = new Set<string>();
+        const seenArtists = new Set<string>();
+        const picked: Track[] = [];
+
+        for (const item of songData.results ?? []) {
+          if (!item.trackName || !item.artistName || !item.previewUrl) continue;
+          const mainArtist = item.artistName.split(/[,&]|feat\.|ft\./i)[0].trim();
+          const mainLow = mainArtist.toLowerCase();
+          if (
+            mainLow === seedLow ||
+            item.artistName.toLowerCase().includes(seedLow) ||
+            seenArtists.has(mainLow)
+          ) {
+            continue;
           }
 
-          items.sort((a, b) => {
-            const aMatch = a.artist.toLowerCase().includes(seedLow) ? 1 : 0;
-            const bMatch = b.artist.toLowerCase().includes(seedLow) ? 1 : 0;
-            return bMatch - aMatch;
-          });
+          const t: Track = {
+            id: "rec-" + String(item.trackId ?? Math.random()),
+            title: item.trackName.trim(),
+            artist: item.artistName.trim(),
+            album: (item.collectionName ?? "").trim(),
+            durationMs: item.trackTimeMillis ?? 30_000,
+            audioUrl: item.previewUrl,
+            coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+          };
+          const k = makeTrackKey(t.title, t.artist);
+          if (seenTracks.has(k)) continue;
 
-          setRecommendedTracks(items.slice(0, 5));
-        },
-      )
-      .catch(() => {
+          seenTracks.add(k);
+          seenArtists.add(mainLow);
+          picked.push(t);
+          if (picked.length >= 5) break;
+        }
+
+        if (!cancelled) {
+          setRecommendedTracks(picked);
+        }
+      } catch {
         if (!cancelled) setRecommendedTracks([]);
-      });
+      }
+    })();
 
     return () => {
       cancelled = true;
