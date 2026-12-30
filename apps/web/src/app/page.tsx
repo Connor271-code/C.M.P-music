@@ -297,7 +297,14 @@ export default function HomePage() {
   >([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
-  const [rightTab, setRightTab] = useState<"lyrics" | "queue">("lyrics");
+  const [rightTab, setRightTab] = useState<"lyrics" | "queue" | "similar" | "comments">("lyrics");
+  const [similarTracks, setSimilarTracks] = useState<Track[]>([]);
+  const [similarLoading, setSimilarLoading] = useState(false);
+  const [comments, setComments] = useState<
+    Array<{ id: string; author: string; text: string; likes: number; source: string }>
+  >([]);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsReason, setCommentsReason] = useState("");
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [editingLyrics, setEditingLyrics] = useState(false);
   const [draftLyrics, setDraftLyrics] = useState("");
@@ -1035,6 +1042,121 @@ export default function HomePage() {
     }
   }
 
+  useEffect(() => {
+    if (rightTab !== "similar" || !currentTrack) return;
+    let cancelled = false;
+    setSimilarLoading(true);
+    const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+    const params = new URLSearchParams({
+      term: currentTrack.artist,
+      media: "music",
+      entity: "song",
+      country: "RU",
+      limit: "12",
+    });
+
+    void fetch(itunesBase + "?" + params.toString())
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            results?: Array<{
+              trackId?: number;
+              trackName?: string;
+              artistName?: string;
+              collectionName?: string;
+              trackTimeMillis?: number;
+              previewUrl?: string;
+              artworkUrl100?: string;
+            }>;
+          } | null,
+        ) => {
+          if (cancelled) return;
+          const curKey = makeTrackKey(currentTrack.title, currentTrack.artist);
+          const list: Track[] = (data?.results ?? [])
+            .filter((item) => item.trackName && item.artistName && item.previewUrl)
+            .map((item) => ({
+              id: "sim-" + String(item.trackId ?? Math.random()),
+              title: item.trackName!.trim(),
+              artist: item.artistName!.trim(),
+              album: (item.collectionName ?? "").trim(),
+              durationMs: item.trackTimeMillis ?? 30_000,
+              audioUrl: item.previewUrl!,
+              coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+            }))
+            .filter((t) => makeTrackKey(t.title, t.artist) !== curKey);
+          setSimilarTracks(list);
+        },
+      )
+      .catch(() => {
+        if (!cancelled) setSimilarTracks([]);
+      })
+      .finally(() => {
+        if (!cancelled) setSimilarLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rightTab, currentTrack?.id]);
+
+  useEffect(() => {
+    if (rightTab !== "comments" || !currentTrack) return;
+    let cancelled = false;
+    setCommentsLoading(true);
+    setCommentsReason("");
+
+    void (async () => {
+      try {
+        let vid = extractYtVideoId(currentTrack.audioUrl);
+        if (!vid) {
+          const q = [currentTrack.artist, currentTrack.title, "audio"].filter(Boolean).join(" ");
+          const ytRes = await fetch("/api/yt?q=" + encodeURIComponent(q), { cache: "no-store" });
+          if (ytRes.ok) {
+            const ytData = (await ytRes.json()) as { videoId?: string | null };
+            vid = ytData.videoId ?? null;
+          }
+        }
+        if (!vid) {
+          if (!cancelled) {
+            setComments([]);
+            setCommentsReason("no_video");
+          }
+          return;
+        }
+        const res = await fetch("/api/comments?videoId=" + encodeURIComponent(vid), {
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          if (!cancelled) {
+            setComments([]);
+            setCommentsReason("api_error");
+          }
+          return;
+        }
+        const data = (await res.json()) as {
+          comments?: Array<{ id: string; author: string; text: string; likes: number; source: string }>;
+          reason?: string;
+        };
+        if (!cancelled) {
+          setComments(data.comments ?? []);
+          setCommentsReason(data.reason ?? "");
+        }
+      } catch {
+        if (!cancelled) {
+          setComments([]);
+          setCommentsReason("network");
+        }
+      } finally {
+        if (!cancelled) setCommentsLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [rightTab, currentTrack?.id, currentTrack?.audioUrl]);
+
   function openLyricsEditor() {
     if (!currentTrack) return;
     setDraftLyrics(currentTrack.lrcRaw ?? "");
@@ -1185,29 +1307,7 @@ export default function HomePage() {
             </button>
           </div>
 
-          <button
-            onClick={() => setAddingLink((v) => !v)}
-            className="rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3.5 py-2 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
-          >
-            + YT / Spotify
-          </button>
-          <label className="cursor-pointer rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3.5 py-2 text-xs font-medium text-[#f4eee2] hover:border-[#fae8b8]">
-            + MP3 / LRC
-            <input
-              type="file"
-              accept="audio/*,.lrc"
-              multiple
-              className="hidden"
-              onChange={(e) => void handleLocalFiles(e.target.files)}
-            />
-          </label>
-          <button
-            onClick={handleExportCard}
-            disabled={!currentTrack || selectedIndices.length === 0}
-            className="hidden rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-4 py-2 text-xs font-bold text-[#0a0907] disabled:opacity-40 sm:inline-block"
-          >
-            Карточка ({selectedIndices.length}/4)
-          </button>
+
         </div>
         <AuthBar
           tracks={tracks}
@@ -1896,7 +1996,7 @@ export default function HomePage() {
 
             <div className="flex min-h-[420px] flex-col">
               <div className="mb-5 flex flex-wrap items-center justify-between gap-3 border-b border-[#d4af6a]/20">
-                <div className="flex gap-6">
+                <div className="flex flex-wrap gap-5">
                   <button
                     onClick={() => setRightTab("lyrics")}
                     className={`border-b-2 pb-3 text-xs font-bold uppercase tracking-widest transition ${
@@ -1917,10 +2017,37 @@ export default function HomePage() {
                   >
                     Далее ({filteredTracks.length})
                   </button>
+                  <button
+                    onClick={() => setRightTab("similar")}
+                    className={`border-b-2 pb-3 text-xs font-bold uppercase tracking-widest transition ${
+                      rightTab === "similar"
+                        ? "border-[#fae8b8] text-[#fae8b8]"
+                        : "border-transparent text-[#9e8e70] hover:text-[#f4eee2]"
+                    }`}
+                  >
+                    Похожие
+                  </button>
+                  <button
+                    onClick={() => setRightTab("comments")}
+                    className={`border-b-2 pb-3 text-xs font-bold uppercase tracking-widest transition ${
+                      rightTab === "comments"
+                        ? "border-[#fae8b8] text-[#fae8b8]"
+                        : "border-transparent text-[#9e8e70] hover:text-[#f4eee2]"
+                    }`}
+                  >
+                    Комментарии
+                  </button>
                 </div>
 
                 {rightTab === "lyrics" && (
-                  <div className="flex items-center gap-2 pb-2">
+                  <div className="flex flex-wrap items-center gap-2 pb-2">
+                    <button
+                      onClick={handleExportCard}
+                      disabled={selectedIndices.length === 0}
+                      className="rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-3.5 py-1 text-[11px] font-bold text-[#0a0907] disabled:opacity-40"
+                    >
+                      Карточка ({selectedIndices.length}/4)
+                    </button>
                     <button
                       onClick={() => void runLyricsLookup(currentTrack)}
                       disabled={searchingLyrics}
@@ -1938,7 +2065,86 @@ export default function HomePage() {
                 )}
               </div>
 
-              {rightTab === "queue" ? (
+              {rightTab === "similar" ? (
+                similarLoading ? (
+                  <p className="py-10 text-center text-xs text-[#9e8e70]">Ищу похожие треки...</p>
+                ) : similarTracks.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-[#9e8e70]">
+                    Похожие треки не найдены
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 overflow-y-auto">
+                    {similarTracks.map((track) => (
+                      <button
+                        key={track.id}
+                        type="button"
+                        onClick={() => void playArtistSong(track)}
+                        className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#14110c]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          <img
+                            src={track.coverUrl}
+                            alt={track.title}
+                            className="h-11 w-11 shrink-0 rounded-lg object-cover"
+                          />
+                          <div className="min-w-0">
+                            <div className="truncate text-sm font-semibold text-[#f4eee2]">
+                              {track.title}
+                            </div>
+                            <div className="truncate text-xs text-[#9e8e70]">{track.artist}</div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-xs text-[#9e8e70]">
+                          {formatTime(track.durationMs)}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                )
+              ) : rightTab === "comments" ? (
+                commentsLoading ? (
+                  <p className="py-10 text-center text-xs text-[#9e8e70]">Загружаю комментарии...</p>
+                ) : (
+                  <div className="space-y-3 overflow-y-auto pr-1">
+                    {comments.length > 0 ? (
+                      comments.map((c) => (
+                        <div
+                          key={c.id}
+                          className="rounded-xl border border-[#d4af6a]/20 bg-[#120e09] p-3.5"
+                        >
+                          <div className="mb-1 flex items-center justify-between gap-2 text-[11px]">
+                            <span className="font-semibold text-[#fae8b8]">{c.author}</span>
+                            <span className="text-[#9e8e70]">
+                              {c.source} · ♥ {c.likes}
+                            </span>
+                          </div>
+                          <p className="text-xs leading-relaxed text-[#f4eee2]/90">{c.text}</p>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="rounded-2xl border border-dashed border-[#d4af6a]/25 p-6 text-center text-xs text-[#9e8e70]">
+                        <p className="mb-3 leading-relaxed">
+                          {commentsReason === "no_key"
+                            ? "Чтобы подтягивать ветку комментариев YouTube прямо сюда, добавь YOUTUBE_API_KEY в переменные Vercel. У Spotify открытого API комментариев нет."
+                            : "Комментарии для этого трека сейчас недоступны."}
+                        </p>
+                        <a
+                          href={
+                            "https://www." +
+                            "youtube.com" +
+                            encodeURIComponent(currentTrack.artist + " " + currentTrack.title)
+                          }
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block rounded-full border border-[#d4af6a]/45 bg-[#19140c] px-4 py-1.5 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+                        >
+                          Открыть обсуждение на YouTube
+                        </a>
+                      </div>
+                    )}
+                  </div>
+                )
+              ) : rightTab === "queue" ? (
                 <div className="space-y-1.5 overflow-y-auto">
                   {filteredTracks.map((track) => {
                     const active = track.id === currentTrack.id;
