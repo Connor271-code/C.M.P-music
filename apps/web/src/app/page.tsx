@@ -1,4 +1,5 @@
 "use client";
+import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { parseBlob, selectCover } from "music-metadata";
@@ -3132,8 +3133,8 @@ export default function HomePage() {
         onCycleRepeat={() =>
           setRepeatMode((m) => (m === "off" ? "all" : m === "all" ? "one" : "off"))
         }
-        onSelectTrack={(t) => void playArtistSong(t)}
-        onOpenArtist={(artistName) => {
+        onSelectTrack={(t: Track) => void playArtistSong(t)}
+        onOpenArtist={(artistName: string) => {
           const localSongs = tracks.filter(
             (t) => t.artist.toLowerCase() === artistName.toLowerCase(),
           );
