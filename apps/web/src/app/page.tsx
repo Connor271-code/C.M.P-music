@@ -109,6 +109,8 @@ async function resolveFullTrackAudio(
   const q = [artist, title].filter(Boolean).join(" ").trim();
   const host = "www." + "youtube.com";
   const params = new URLSearchParams({ q });
+  if (artist) params.set("artist", artist);
+  if (title) params.set("title", title);
   if (durationMs > 30_000) {
     params.set("durationSec", String(Math.round(durationMs / 1000)));
   }
