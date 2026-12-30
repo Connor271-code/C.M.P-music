@@ -10,7 +10,7 @@
     "windows": [
       {
         "title": "C.M.P Music",
-        "url": "https://cmp-music.vercel.app",
+        "url": "index.html",
         "width": 1280,
         "height": 820
       }
