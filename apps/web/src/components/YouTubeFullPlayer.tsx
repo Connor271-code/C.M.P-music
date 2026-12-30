@@ -36,17 +36,28 @@ declare global {
   }
 }
 
-function loadYtApi(): Promise<YtNamespace> {
+export function loadYtApiWithTimeout(timeoutMs = 3500): Promise<YtNamespace | null> {
   if (window.YT?.Player) return Promise.resolve(window.YT);
   return new Promise((resolve) => {
+    let settled = false;
+    const finish = (val: YtNamespace | null) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      resolve(val);
+    };
+
+    const timer = window.setTimeout(() => finish(null), timeoutMs);
     const prev = window.onYouTubeIframeAPIReady;
     window.onYouTubeIframeAPIReady = () => {
       prev?.();
-      if (window.YT) resolve(window.YT);
+      finish(window.YT ?? null);
     };
+
     if (!document.querySelector('script[src*="iframe_api"]')) {
       const tag = document.createElement("script");
       tag.src = "https://www." + "youtube.com" + "/iframe_api";
+      tag.onerror = () => finish(null);
       document.head.appendChild(tag);
     }
   });
@@ -77,7 +88,8 @@ export function YouTubeFullPlayer({
     let cancelled = false;
     let timer: number | undefined;
 
-    void loadYtApi().then((YT) => {
+    void loadYtApiWithTimeout(3500).then((YT) => {
+      if (!YT) { onFallback(); return; }
       if (cancelled || !hostRef.current) return;
       hostRef.current.innerHTML = "";
       const mount = document.createElement("div");

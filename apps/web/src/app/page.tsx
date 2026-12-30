@@ -11,7 +11,7 @@ import {
 import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
 import { AuthBar } from "../components/AuthBar";
-import { YouTubeFullPlayer } from "../components/YouTubeFullPlayer";
+import { loadYtApiWithTimeout, YouTubeFullPlayer } from "../components/YouTubeFullPlayer";
 import {
   fetchCloudProfile,
   saveCloudProfile,
@@ -672,6 +672,23 @@ export default function HomePage() {
       });
 
       await selectTrack(songs[0], 0, true);
+      void (async () => {
+        const [ytApi, embed] = await Promise.all([
+          loadYtApiWithTimeout(3500),
+          resolveFullYouTubeEmbed(songs[0].artist, songs[0].title),
+        ]);
+        if (!ytApi || !embed.includes("/embed/")) return;
+        await engineRef.current?.pause();
+        setIsPlaying(false);
+        const key = makeTrackKey(songs[0].title, songs[0].artist);
+        setTracks((prev) =>
+          prev.map((t) =>
+            makeTrackKey(t.title, t.artist) === key
+              ? { ...t, album: t.audioUrl.startsWith("http") ? t.audioUrl : t.album, audioUrl: "embed:" + embed }
+              : t,
+          ),
+        );
+      })();
 
       const foundLrc = await fetchLyricsFromLrcLib(
         songs[0].title,
