@@ -250,7 +250,9 @@ export default function HomePage() {
   const [positionMs, setPositionMs] = useState(0);
   const [volume, setVolume] = useState(0.75);
   const [searchQuery, setSearchQuery] = useState("");
-  const [catalogResults, setCatalogResults] = useState<Track[]>([]);
+  const [catalogArtists, setCatalogArtists] = useState<
+    Array<{ id: number; name: string; genre: string; coverUrl: string }>
+  >([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [rightTab, setRightTab] = useState<"lyrics" | "queue">("lyrics");
@@ -432,11 +434,25 @@ export default function HomePage() {
     };
   }, []);
 
-  async function searchCatalogClient(queryText: string, signal: AbortSignal): Promise<Track[]> {
+  async function searchArtistsClient(
+    queryText: string,
+    signal: AbortSignal,
+  ): Promise<Array<{ id: number; name: string; genre: string; coverUrl: string }>> {
     const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
     const attempts = [
-      new URLSearchParams({ term: queryText, media: "music", entity: "song", country: "RU", limit: "8" }),
-      new URLSearchParams({ term: queryText, media: "music", entity: "song", limit: "8" }),
+      new URLSearchParams({
+        term: queryText,
+        media: "music",
+        entity: "musicArtist",
+        country: "RU",
+        limit: "8",
+      }),
+      new URLSearchParams({
+        term: queryText,
+        media: "music",
+        entity: "musicArtist",
+        limit: "8",
+      }),
     ];
 
     for (const params of attempts) {
@@ -445,25 +461,18 @@ export default function HomePage() {
         if (!res.ok) continue;
         const data = (await res.json()) as {
           results?: Array<{
-            trackId?: number;
-            trackName?: string;
+            artistId?: number;
             artistName?: string;
-            collectionName?: string;
-            trackTimeMillis?: number;
-            previewUrl?: string;
-            artworkUrl100?: string;
+            primaryGenreName?: string;
           }>;
         };
-        const mapped: Track[] = (data.results ?? [])
-          .filter((item) => item.trackName && item.artistName && item.previewUrl)
+        const mapped = (data.results ?? [])
+          .filter((item) => item.artistId && item.artistName)
           .map((item) => ({
-            id: "cat-" + String(item.trackId ?? Math.random()),
-            title: item.trackName!.trim(),
-            artist: item.artistName!.trim(),
-            album: (item.collectionName ?? "").trim(),
-            durationMs: item.trackTimeMillis ?? 30_000,
-            audioUrl: item.previewUrl!,
-            coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+            id: item.artistId!,
+            name: item.artistName!.trim(),
+            genre: (item.primaryGenreName ?? "Исполнитель").trim(),
+            coverUrl: "",
           }));
         if (mapped.length > 0) return mapped;
       } catch (err) {
@@ -476,7 +485,7 @@ export default function HomePage() {
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
-      setCatalogResults([]);
+      setCatalogArtists([]);
       setCatalogLoading(false);
       return;
     }
@@ -485,8 +494,8 @@ export default function HomePage() {
     const timer = window.setTimeout(async () => {
       setCatalogLoading(true);
       try {
-        const found = await searchCatalogClient(q, controller.signal);
-        setCatalogResults(found);
+        const found = await searchArtistsClient(q, controller.signal);
+        setCatalogArtists(found);
       } catch {
         // отменённый запрос
       } finally {
@@ -500,35 +509,80 @@ export default function HomePage() {
     };
   }, [searchQuery]);
 
-  async function pickCatalogTrack(candidate: Track) {
+  async function pickCatalogArtist(artist: {
+    id: number;
+    name: string;
+    genre: string;
+    coverUrl: string;
+  }) {
     setShowSuggestions(false);
     setSearchQuery("");
-    setCatalogResults([]);
+    setCatalogArtists([]);
 
-    const key = makeTrackKey(candidate.title, candidate.artist);
-    const existing = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
-    if (existing) {
-      await selectTrack(existing, 0, true);
-      return;
-    }
+    const lookupBase = "https://" + "itunes." + "apple.com" + "/lookup";
+    const params = new URLSearchParams({
+      id: String(artist.id),
+      entity: "song",
+      country: "RU",
+      limit: "25",
+    });
 
-    setTracks((prev) => [candidate, ...prev]);
-    await selectTrack(candidate, 0, true);
+    try {
+      const res = await fetch(lookupBase + "?" + params.toString());
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        results?: Array<{
+          wrapperType?: string;
+          trackId?: number;
+          trackName?: string;
+          artistName?: string;
+          collectionName?: string;
+          trackTimeMillis?: number;
+          previewUrl?: string;
+          artworkUrl100?: string;
+        }>;
+      };
 
-    const foundLrc = await fetchLyricsFromLrcLib(
-      candidate.title,
-      candidate.artist,
-      candidate.durationMs,
-      candidate.album,
-    );
-    const saved = await saveCatalogTrackToCloud(candidate, foundLrc);
-    setTracks((prev) =>
-      prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
-    );
-    setActiveTrackId(saved.id);
-    if (foundLrc) {
-      const parsed = parseLrc(foundLrc);
-      setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
+      const songs: Track[] = (data.results ?? [])
+        .filter((item) => item.wrapperType === "track" && item.trackName && item.previewUrl)
+        .map((item) => ({
+          id: "cat-" + String(item.trackId ?? Math.random()),
+          title: item.trackName!.trim(),
+          artist: (item.artistName ?? artist.name).trim(),
+          album: (item.collectionName ?? "").trim(),
+          durationMs: item.trackTimeMillis ?? 30_000,
+          audioUrl: item.previewUrl!,
+          coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+        }));
+
+      if (songs.length === 0) return;
+
+      setTracks((prev) => {
+        const seen = new Set(prev.map((t) => makeTrackKey(t.title, t.artist)));
+        const fresh = songs.filter((s) => !seen.has(makeTrackKey(s.title, s.artist)));
+        return [...fresh, ...prev];
+      });
+
+      await selectTrack(songs[0], 0, true);
+
+      const foundLrc = await fetchLyricsFromLrcLib(
+        songs[0].title,
+        songs[0].artist,
+        songs[0].durationMs,
+        songs[0].album,
+      );
+      const savedFirst = await saveCatalogTrackToCloud(songs[0], foundLrc);
+      const firstKey = makeTrackKey(songs[0].title, songs[0].artist);
+      setTracks((prev) =>
+        prev.map((t) => (makeTrackKey(t.title, t.artist) === firstKey ? savedFirst : t)),
+      );
+      setActiveTrackId(savedFirst.id);
+      if (foundLrc) {
+        const parsed = parseLrc(foundLrc);
+        setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
+      }
+    } catch {
+      // ошибка сети при загрузке треков артиста
     }
   }
 
@@ -877,7 +931,7 @@ export default function HomePage() {
               setSearchQuery(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="Поиск треков и исполнителей"
+            placeholder="Поиск исполнителя"
             className="w-full rounded-full border border-[#d4af6a]/30 bg-[#12100c]/90 px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/75 outline-none focus:border-[#fae8b8]"
           />
 
@@ -885,41 +939,39 @@ export default function HomePage() {
             <div className="absolute top-11 right-0 left-0 z-50 max-h-96 overflow-y-auto rounded-2xl border border-[#d4af6a]/45 bg-[#0d0a05]/95 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
               {catalogLoading ? (
                 <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
-                  Ищу треки...
+                  Ищу исполнителя...
                 </div>
-              ) : catalogResults.length === 0 ? (
+              ) : catalogArtists.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
-                  Ничего не нашлось — попробуй другое название
+                  Исполнитель не найден — попробуй другое имя
                 </div>
               ) : (
                 <div className="space-y-1">
-                  {catalogResults.map((item) => (
+                  {catalogArtists.map((artist) => (
                     <button
-                      key={item.id}
+                      key={artist.id}
                       type="button"
                       onMouseDown={(e) => {
                         e.preventDefault();
-                        void pickCatalogTrack(item);
+                        void pickCatalogArtist(artist);
                       }}
                       className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
                     >
                       <div className="flex min-w-0 items-center gap-3">
-                        <img
-                          src={item.coverUrl}
-                          alt={item.title}
-                          className="h-10 w-10 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
-                        />
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#1a140a] text-xs font-bold text-[#fae8b8]">
+                          {artist.name.slice(0, 1).toUpperCase()}
+                        </div>
                         <div className="min-w-0">
                           <div className="truncate text-xs font-semibold text-[#fff6dc]">
-                            {item.title}
+                            {artist.name}
                           </div>
                           <div className="truncate text-[11px] text-[#9e8e70]">
-                            {item.artist}
+                            {artist.genre}
                           </div>
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full border border-[#d4af6a]/35 px-2.5 py-0.5 text-[10px] text-[#fae8b8]">
-                        Слушать
+                        Треки
                       </span>
                     </button>
                   ))}
