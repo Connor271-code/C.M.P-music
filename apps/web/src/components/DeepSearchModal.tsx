@@ -15,6 +15,8 @@ interface DeepHit {
 
 interface DeepSearchModalProps {
   onPlayTrack: (track: Track) => void;
+  label?: string;
+  buttonClassName?: string;
 }
 
 function normKey(title: string, artist: string): string {
@@ -41,7 +43,7 @@ function formatDuration(ms: number): string {
   return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`;
 }
 
-export function DeepSearchModal({ onPlayTrack }: DeepSearchModalProps) {
+export function DeepSearchModal({ onPlayTrack, label = "Глубокий поиск", buttonClassName }: DeepSearchModalProps) {
   const [mounted, setMounted] = useState(false);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -240,9 +242,9 @@ export function DeepSearchModal({ onPlayTrack }: DeepSearchModalProps) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-full border border-[#d4af6a]/40 bg-[#18130b] px-3 py-1.5 text-xs font-medium text-[#fae8b8] transition hover:border-[#fae8b8]"
+        className={buttonClassName ?? "rounded-full border border-[#d4af6a]/40 bg-[#18130b] px-3 py-1.5 text-xs font-medium text-[#fae8b8] transition hover:border-[#fae8b8]"}
       >
-        Глубокий поиск
+        {label}
       </button>
 
       {mounted &&

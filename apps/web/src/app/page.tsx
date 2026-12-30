@@ -3055,16 +3055,6 @@ export default function HomePage() {
             </button>
             <button
               type="button"
-              onClick={() => setSheetOpen(true)}
-              disabled={!currentTrack}
-              aria-label="Развернуть плеер"
-              title="Развернуть плеер"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#19140c] text-base text-[#fae8b8] hover:border-[#fae8b8] disabled:opacity-40"
-            >
-              ⌃
-            </button>
-            <button
-              type="button"
               onClick={() => stepTrack(1)}
               className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#15110a] text-[#fae8b8] transition hover:border-[#fae8b8] hover:bg-[#221a0e]"
               title="Следующий"
@@ -3073,6 +3063,16 @@ export default function HomePage() {
               <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current">
                 <path d="M15.5 5H18v14h-2.5V5zM4.5 19V5L14 12l-9.5 7z" />
               </svg>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              disabled={!currentTrack}
+              aria-label="Развернуть плеер"
+              title="Развернуть плеер"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#19140c] text-base text-[#fae8b8] hover:border-[#fae8b8] disabled:opacity-40"
+            >
+              ⌃
             </button>
             <span className="hidden text-xs tabular-nums text-[#9e8e70] sm:inline">
               {formatTime(positionMs)} / {formatTime(durationMs)}
