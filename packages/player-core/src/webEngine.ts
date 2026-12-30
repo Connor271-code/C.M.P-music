@@ -34,10 +34,13 @@ export function createWebAudioEngine(): AudioEngine {
       return;
     }
 
-    const durationSec = Number.isFinite(audio.duration) && audio.duration > 0
-      ? audio.duration
-      : activeTrack.durationMs / 1000;
+    const durationSec =
+      Number.isFinite(audio.duration) && audio.duration > 0
+        ? audio.duration
+        : activeTrack.durationMs / 1000;
     const positionSec = Math.min(Math.max(0, audio.currentTime || 0), durationSec || 0);
+    const posMs = Math.floor(positionSec * 1000);
+    const durMs = Math.floor(durationSec * 1000);
 
     window.__CMP_PRESENCE__ = {
       title: activeTrack.title,
@@ -45,8 +48,8 @@ export function createWebAudioEngine(): AudioEngine {
       album: activeTrack.album ?? "C.M.P Music",
       coverUrl: activeTrack.coverUrl ?? "",
       isPlaying,
-      positionMs: Math.floor(positionSec * 1000),
-      durationMs: Math.floor(durationSec * 1000),
+      positionMs: posMs,
+      durationMs: durMs,
       updatedAt: Date.now(),
     };
 
@@ -56,8 +59,8 @@ export function createWebAudioEngine(): AudioEngine {
       document.body.dataset.cmpAlbum = activeTrack.album ?? "C.M.P Music";
       document.body.dataset.cmpCover = activeTrack.coverUrl ?? "";
       document.body.dataset.cmpPlaying = isPlaying ? "1" : "0";
-      document.body.dataset.cmpPos = String(Math.floor(positionSec * 1000));
-      document.body.dataset.cmpDur = String(Math.floor(durationSec * 1000));
+      document.body.dataset.cmpPos = String(posMs);
+      document.body.dataset.cmpDur = String(durMs);
     }
 
     if ("mediaSession" in navigator) {
@@ -118,17 +121,7 @@ export function createWebAudioEngine(): AudioEngine {
       audio.src = track.audioUrl;
       audio.load();
 
-      if (typeof document !== "undefined" && document.body) {
-      document.body.dataset.cmpTitle = activeTrack.title;
-      document.body.dataset.cmpArtist = activeTrack.artist;
-      document.body.dataset.cmpAlbum = activeTrack.album ?? "C.M.P Music";
-      document.body.dataset.cmpCover = activeTrack.coverUrl ?? "";
-      document.body.dataset.cmpPlaying = isPlaying ? "1" : "0";
-      document.body.dataset.cmpPos = String(Math.floor(positionSec * 1000));
-      document.body.dataset.cmpDur = String(Math.floor(durationSec * 1000));
-    }
-
-    if ("mediaSession" in navigator) {
+      if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist: track.artist,
