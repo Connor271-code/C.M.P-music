@@ -432,6 +432,47 @@ export default function HomePage() {
     };
   }, []);
 
+  async function searchCatalogClient(queryText: string, signal: AbortSignal): Promise<Track[]> {
+    const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+    const attempts = [
+      new URLSearchParams({ term: queryText, media: "music", entity: "song", country: "RU", limit: "8" }),
+      new URLSearchParams({ term: queryText, media: "music", entity: "song", limit: "8" }),
+    ];
+
+    for (const params of attempts) {
+      try {
+        const res = await fetch(itunesBase + "?" + params.toString(), { signal });
+        if (!res.ok) continue;
+        const data = (await res.json()) as {
+          results?: Array<{
+            trackId?: number;
+            trackName?: string;
+            artistName?: string;
+            collectionName?: string;
+            trackTimeMillis?: number;
+            previewUrl?: string;
+            artworkUrl100?: string;
+          }>;
+        };
+        const mapped: Track[] = (data.results ?? [])
+          .filter((item) => item.trackName && item.artistName && item.previewUrl)
+          .map((item) => ({
+            id: "cat-" + String(item.trackId ?? Math.random()),
+            title: item.trackName!.trim(),
+            artist: item.artistName!.trim(),
+            album: (item.collectionName ?? "").trim(),
+            durationMs: item.trackTimeMillis ?? 30_000,
+            audioUrl: item.previewUrl!,
+            coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+          }));
+        if (mapped.length > 0) return mapped;
+      } catch (err) {
+        if ((err as { name?: string })?.name === "AbortError") throw err;
+      }
+    }
+    return [];
+  }
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
@@ -444,15 +485,10 @@ export default function HomePage() {
     const timer = window.setTimeout(async () => {
       setCatalogLoading(true);
       try {
-        const res = await fetch("/api/search?q=" + encodeURIComponent(q), {
-          signal: controller.signal,
-        });
-        if (res.ok) {
-          const data = (await res.json()) as { tracks?: Track[] };
-          setCatalogResults(data.tracks ?? []);
-        }
+        const found = await searchCatalogClient(q, controller.signal);
+        setCatalogResults(found);
       } catch {
-        // отменённый или оборванный запрос
+        // отменённый запрос
       } finally {
         setCatalogLoading(false);
       }
