@@ -199,9 +199,9 @@ export function YtmPlayerSheet({
           </button>
         </div>
 
-        <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-6 overflow-y-auto md:mt-6 md:grid-cols-[minmax(280px,410px)_1fr] md:overflow-hidden">
-          <div className="flex flex-col items-center justify-center">
-            <div className="aspect-square w-full max-w-[300px] overflow-hidden rounded-2xl border border-[#d4af6a]/40 bg-[#141009] shadow-[0_24px_65px_rgba(0,0,0,0.8)] md:max-w-[380px]">
+        <div className="mt-3 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-4 md:mt-6 md:grid md:grid-cols-[minmax(290px,400px)_1fr] md:items-start md:gap-8 md:overflow-hidden">
+          <div className="mx-auto flex w-full max-w-[360px] shrink-0 flex-col items-center justify-center md:max-w-[400px]">
+            <div className="aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-[#d4af6a]/40 bg-[#141009] shadow-[0_24px_65px_rgba(0,0,0,0.8)] sm:max-w-[320px] md:max-w-[380px]">
               {track.coverUrl ? (
                 <img
                   src={track.coverUrl}
@@ -323,7 +323,7 @@ export function YtmPlayerSheet({
             </div>
           </div>
 
-          <div className="flex min-h-[260px] flex-col rounded-2xl border border-[#d4af6a]/25 bg-[#0e0b06]/75 p-4 backdrop-blur-md">
+          <div className="flex min-h-[280px] w-full flex-1 flex-col rounded-2xl border border-[#d4af6a]/25 bg-[#0e0b06]/80 p-3.5 backdrop-blur-md md:h-full md:min-h-0 md:p-4">
             <div className="mb-3 grid grid-cols-3 gap-2 border-b border-[#d4af6a]/20 pb-2.5">
               {(
                 [

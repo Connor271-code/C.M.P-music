@@ -1898,7 +1898,7 @@ export default function HomePage() {
               Главная
             </button>
             <button
-              onClick={() => setView("player")}
+              onClick={() => { if (currentTrack) setSheetOpen(true); else setView("player"); }}
               className={`rounded-full px-3 py-1 font-medium transition ${
                 view === "player" ? "bg-[#d4af6a] text-[#0a0907]" : "text-[#9e8e70] hover:text-[#f4eee2]"
               }`}
@@ -2625,7 +2625,7 @@ export default function HomePage() {
                   <>
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none fixed right-0 bottom-0 z-0 h-[202px] w-[202px] opacity-10"
+                      className="fixed right-2 bottom-[148px] z-40 h-[92px] w-[164px] overflow-hidden rounded-xl border border-[#d4af6a]/45 bg-black opacity-90 shadow-lg md:bottom-[98px]"
                     >
                       <YouTubeFullPlayer
                         videoId={extractYtVideoId(currentTrack.audioUrl)!}
@@ -3051,6 +3051,16 @@ export default function HomePage() {
               className="rounded-full bg-[#fae8b8] px-6 py-2.5 text-sm font-bold text-[#0a0907] shadow-[0_0_20px_rgba(247,201,72,0.3)] disabled:opacity-40"
             >
               {isPlaying ? "Пауза" : "Играть"}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSheetOpen(true)}
+              disabled={!currentTrack}
+              aria-label="Развернуть плеер"
+              title="Развернуть плеер"
+              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#19140c] text-base text-[#fae8b8] hover:border-[#fae8b8] disabled:opacity-40"
+            >
+              ⌃
             </button>
             <button
               type="button"
