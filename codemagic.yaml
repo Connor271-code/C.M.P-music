@@ -46,5 +46,37 @@ workflows:
             node src-tauri/android-overlay/patch-android.mjs
           fi
           "$TAURI_BIN" android build --apk --target aarch64 --ci
+          KEYSTORE="$HOME/cmp-release.keystore"
+          if [ ! -f "$KEYSTORE" ]; then
+            keytool -genkeypair -v \
+              -keystore "$KEYSTORE" \
+              -alias cmpkey \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass cmpmusic2026 \
+              -keypass cmpmusic2026 \
+              -dname "CN=CMP Music, OU=App, O=CMP, L=Menzelinsk, S=RT, C=RU"
+          fi
+          ZIPALIGN="$SDK_DIR/build-tools/35.0.0/zipalign"
+          APKSIGNER="$SDK_DIR/build-tools/35.0.0/apksigner"
+          mkdir -p "$HOME/signed-apk"
+          for APK in $(find src-tauri/gen/android/app/build/outputs/apk -name "*.apk"); do
+            ALIGNED="/tmp/aligned-$(basename "$APK")"
+            OUT="$HOME/signed-apk/CMP-Music-signed.apk"
+            "$ZIPALIGN" -f -p 4 "$APK" "$ALIGNED"
+            "$APKSIGNER" sign \
+              --ks "$KEYSTORE" \
+              --ks-key-alias cmpkey \
+              --ks-pass pass:cmpmusic2026 \
+              --key-pass pass:cmpmusic2026 \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "$OUT" \
+              "$ALIGNED"
+            "$APKSIGNER" verify --print-certs "$OUT"
+            break
+          done
     artifacts:
-      - src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+      - $HOME/signed-apk/CMP-Music-signed.apk
