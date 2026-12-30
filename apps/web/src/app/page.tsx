@@ -772,34 +772,19 @@ export default function HomePage() {
     }
   }
 
-  async function pickCatalogArtist(artist: {
-    id: number;
-    name: string;
-    genre: string;
-    coverUrl: string;
-  }) {
-    setShowSuggestions(false);
-    setSearchQuery("");
-    setCatalogArtists([]);
-    setArtistProfile({
-      ...artist,
-      songs: [],
-      loading: true,
-    });
-    setView("artist");
-
+  async function openArtistRelease(release: ArtistRelease) {
+    setSelectedRelease({ release, songs: [], loading: true });
     const lookupBase = "https://" + "itunes." + "apple.com" + "/lookup";
     const params = new URLSearchParams({
-      id: String(artist.id),
+      id: String(release.collectionId),
       entity: "song",
       country: "RU",
-      limit: "30",
     });
 
     try {
       const res = await fetch(lookupBase + "?" + params.toString());
       if (!res.ok) {
-        setArtistProfile((prev) => (prev ? { ...prev, loading: false } : null));
+        setSelectedRelease({ release, songs: [], loading: false });
         return;
       }
       const data = (await res.json()) as {
@@ -814,9 +799,93 @@ export default function HomePage() {
           artworkUrl100?: string;
         }>;
       };
+      const songs: Track[] = (data.results ?? [])
+        .filter((item) => item.wrapperType === "track" && item.trackName && item.previewUrl)
+        .map((item) => ({
+          id: "rel-" + String(item.trackId ?? Math.random()),
+          title: item.trackName!.trim(),
+          artist: (item.artistName ?? artistProfile?.name ?? "").trim(),
+          album: (item.collectionName ?? release.title).trim(),
+          durationMs: item.trackTimeMillis ?? 30_000,
+          audioUrl: item.previewUrl!,
+          coverUrl:
+            (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb") || release.coverUrl,
+        }));
+      setSelectedRelease({ release, songs, loading: false });
+    } catch {
+      setSelectedRelease({ release, songs: [], loading: false });
+    }
+  }
+
+  async function pickCatalogArtist(artist: {
+    id: number;
+    name: string;
+    genre: string;
+    coverUrl: string;
+  }) {
+    setShowSuggestions(false);
+    setSearchQuery("");
+    setCatalogArtists([]);
+    setArtistTab("songs");
+    setSelectedRelease(null);
+    setArtistProfile({
+      ...artist,
+      songs: [],
+      releases: [],
+      loading: true,
+    });
+    setView("artist");
+
+    const lookupBase = "https://" + "itunes." + "apple.com" + "/lookup";
+    const songParams = new URLSearchParams({
+      id: String(artist.id),
+      entity: "song",
+      country: "RU",
+      limit: "30",
+    });
+    const albumParams = new URLSearchParams({
+      id: String(artist.id),
+      entity: "album",
+      country: "RU",
+      limit: "50",
+    });
+
+    try {
+      const [songRes, albumRes] = await Promise.all([
+        fetch(lookupBase + "?" + songParams.toString()),
+        fetch(lookupBase + "?" + albumParams.toString()),
+      ]);
+
+      const songData = songRes.ok
+        ? ((await songRes.json()) as {
+            results?: Array<{
+              wrapperType?: string;
+              trackId?: number;
+              trackName?: string;
+              artistName?: string;
+              collectionName?: string;
+              trackTimeMillis?: number;
+              previewUrl?: string;
+              artworkUrl100?: string;
+            }>;
+          })
+        : null;
+
+      const albumData = albumRes.ok
+        ? ((await albumRes.json()) as {
+            results?: Array<{
+              wrapperType?: string;
+              collectionId?: number;
+              collectionName?: string;
+              artworkUrl100?: string;
+              releaseDate?: string;
+              trackCount?: number;
+            }>;
+          })
+        : null;
 
       const targetName = artist.name.trim().toLowerCase();
-      const rawSongs: Track[] = (data.results ?? [])
+      const rawSongs: Track[] = (songData?.results ?? [])
         .filter((item) => item.wrapperType === "track" && item.trackName && item.previewUrl)
         .map((item) => ({
           id: "cat-" + String(item.trackId ?? Math.random()),
@@ -834,10 +903,34 @@ export default function HomePage() {
         return bPrimary - aPrimary;
       });
 
+      const releases: ArtistRelease[] = (albumData?.results ?? [])
+        .filter((item) => item.wrapperType === "collection" && item.collectionId && item.collectionName)
+        .map((item) => {
+          const rawTitle = item.collectionName!.trim();
+          const count = item.trackCount ?? 1;
+          const isEp = /\s-\s*EP$/i.test(rawTitle) || (count >= 4 && count <= 6);
+          const isSingle = /\s-\s*Single$/i.test(rawTitle) || (!isEp && count <= 3);
+          const kind: "album" | "ep" | "single" = isEp
+            ? "ep"
+            : isSingle
+              ? "single"
+              : "album";
+          return {
+            collectionId: item.collectionId!,
+            title: rawTitle.replace(/\s-\s*(Single|EP)$/i, ""),
+            coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+            year: (item.releaseDate ?? "").slice(0, 4),
+            trackCount: count,
+            kind,
+          };
+        })
+        .sort((a, b) => Number(b.year || 0) - Number(a.year || 0));
+
       setArtistProfile({
         ...artist,
-        coverUrl: artist.coverUrl || songs[0]?.coverUrl || "",
+        coverUrl: artist.coverUrl || songs[0]?.coverUrl || releases[0]?.coverUrl || "",
         songs,
+        releases,
         loading: false,
       });
     } catch {
