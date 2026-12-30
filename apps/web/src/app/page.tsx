@@ -898,7 +898,7 @@ export default function HomePage() {
               <div className="relative h-36 w-full bg-[linear-gradient(125deg,#2a2113,#110e09_60%,#21190e)]">
                 {profile.bannerUrl && (
                   <img
-                    src={profile.bannerUrl}
+                    src="/cmp-avatar.png"
                     alt="Баннер профиля"
                     className="h-full w-full object-cover"
                   />
