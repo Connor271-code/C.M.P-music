@@ -111,7 +111,7 @@ async function resolveFullYouTubeEmbed(
     if (res.ok) {
       const data = (await res.json()) as { videoId?: string | null };
       if (data.videoId) {
-        return "https://" + host + "/embed/" + data.videoId + "?autoplay=1#cmp_audio_v3";
+        return "https://" + host + "/embed/" + data.videoId + "?autoplay=1#cmp_audio_v4";
       }
     }
   } catch {
@@ -781,7 +781,7 @@ export default function HomePage() {
 
     const needFullResolve =
       !song.audioUrl ||
-      (song.audioUrl.startsWith("embed:") && !song.audioUrl.includes("#cmp_audio_v3")) ||
+      (song.audioUrl.startsWith("embed:") && !song.audioUrl.includes("#cmp_audio_v4")) ||
       (!song.audioUrl.startsWith("embed:") && isDemoPreviewUrl(song.audioUrl));
 
     const [foundLrc, embed] = await Promise.all([
@@ -801,7 +801,7 @@ export default function HomePage() {
 
     const saved = await saveCatalogTrackToCloud(resolvedTrack, resolvedTrack.lrcRaw ?? "");
     setTracks((prev) =>
-      prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
+      prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? { ...saved, audioUrl: resolvedTrack.audioUrl } : t)),
     );
     setRecentTracks((prev) => {
       const next = [
