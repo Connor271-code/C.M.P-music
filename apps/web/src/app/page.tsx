@@ -1708,6 +1708,32 @@ export default function HomePage() {
     };
   }, [currentTrack?.id]);
 
+  useEffect(() => {
+    if (!currentTrack || typeof navigator === "undefined" || !("mediaSession" in navigator)) {
+      return;
+    }
+    const ms = navigator.mediaSession;
+    if (typeof MediaMetadata !== "undefined") {
+      ms.metadata = new MediaMetadata({
+        title: currentTrack.title,
+        artist: currentTrack.artist,
+        album: currentTrack.album || "C.M.P Music",
+        artwork: currentTrack.coverUrl
+          ? [{ src: currentTrack.coverUrl, sizes: "512x512", type: "image/jpeg" }]
+          : [],
+      });
+    }
+    ms.playbackState = isPlaying ? "playing" : "paused";
+    try {
+      ms.setActionHandler("play", () => void togglePlay());
+      ms.setActionHandler("pause", () => void togglePlay());
+      ms.setActionHandler("previoustrack", () => stepTrack(-1));
+      ms.setActionHandler("nexttrack", () => stepTrack(1));
+    } catch {
+      // часть браузеров поддерживает не все действия
+    }
+  }, [currentTrack?.id, currentTrack?.title, currentTrack?.artist, currentTrack?.coverUrl, isPlaying]);
+
   function openLyricsEditor() {
     if (!currentTrack) return;
     setDraftLyrics(currentTrack.lrcRaw ?? "");
