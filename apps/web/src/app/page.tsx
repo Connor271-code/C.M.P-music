@@ -1398,7 +1398,7 @@ export default function HomePage() {
       </header>
 
       {addingLink && (
-        <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
+        <div className="mx-auto mt-3 w-full max-w-none px-4">
           <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#d4af6a]/35 bg-[#120f0a] p-3">
             <input
               value={externalUrl}
@@ -1429,7 +1429,7 @@ export default function HomePage() {
       )}
 
       {remoteSync && (
-        <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
+        <div className="mx-auto mt-3 w-full max-w-none px-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d4af6a]/45 bg-[#19140c] px-4 py-2.5">
             <div className="text-xs text-[#f4eee2]">
               <span className="text-[#9e8e70]">Слушали на {remoteSync.deviceLabel}: </span>
@@ -1456,13 +1456,13 @@ export default function HomePage() {
       )}
 
       {syncNotice && (
-        <div className="mx-auto mt-2 w-full max-w-[1440px] px-4 text-xs text-[#d4af6a]">
+        <div className="mx-auto mt-2 w-full max-w-none px-4 text-xs text-[#d4af6a]">
           {syncNotice}
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[360px_1fr]">
-        <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-[#080706] p-5 lg:border-r lg:border-b-0">
+      <div className="mx-auto grid w-full max-w-none flex-1 lg:grid-cols-[360px_1fr]">
+        <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-transparent p-5 lg:border-r lg:border-b-0">
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#fae8b8]">{profile.name}</h2>
@@ -1501,7 +1501,7 @@ export default function HomePage() {
                     alt="Аватар"
                     className="h-full w-full object-cover"
                   />
-                  <span className="absolute inset-0 flex items-center justify-center bg-[#080706]/70 text-[10px] font-semibold text-[#fae8b8] opacity-0 transition group-hover:opacity-100">
+                  <span className="absolute inset-0 flex items-center justify-center bg-transparent/70 text-[10px] font-semibold text-[#fae8b8] opacity-0 transition group-hover:opacity-100">
                     Аватар
                   </span>
                   <input
@@ -1653,7 +1653,7 @@ export default function HomePage() {
         </aside>
 
         {view === "home" ? (
-          <main className="flex flex-col bg-[radial-gradient(circle_at_35%_12%,#1b150c,#060605_60%)]">
+          <main className="flex flex-col bg-transparent">
             <section className="border-b border-[#d4af6a]/20 p-5">
               <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">Послушать еще раз</h2>
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
@@ -1684,7 +1684,7 @@ export default function HomePage() {
                             className="h-full w-full object-cover transition group-hover:scale-105"
                           />
                         ) : (
-                          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle,#241d12,#0d0b08)] text-2xl text-[#d4af6a]">
+                          <div className="flex h-full w-full items-center justify-center bg-transparent text-2xl text-[#d4af6a]">
                             ♪
                           </div>
                         )}
@@ -1837,7 +1837,7 @@ export default function HomePage() {
             </section>
           </main>
         ) : view === "artist" && artistProfile ? (
-          <main className="flex flex-col gap-6 bg-[radial-gradient(circle_at_28%_16%,#241b0e,#070605_65%)] p-6 md:p-8">
+          <main className="flex flex-col gap-6 bg-transparent p-6 md:p-8">
             <div className="flex flex-wrap items-center gap-5 border-b border-[#d4af6a]/20 pb-6">
               {artistProfile.coverUrl ? (
                 <img
@@ -1937,7 +1937,7 @@ export default function HomePage() {
             )}
           </main>
         ) : !currentTrack ? (
-          <main className="flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,#221b11,#080706_68%)] p-10 text-center">
+          <main className="flex flex-col items-center justify-center gap-4 bg-transparent p-10 text-center">
             <h1 className="text-2xl font-bold text-[#fae8b8]">Трек ещё не выбран</h1>
             <label className="cursor-pointer rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-6 py-2.5 text-xs font-bold text-[#0a0907]">
               Выбрать MP3
@@ -1951,7 +1951,7 @@ export default function HomePage() {
             </label>
           </main>
         ) : (
-          <main className="grid gap-6 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
+          <main className="grid gap-6 bg-transparent p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
             <div className="flex flex-col items-center gap-5 md:sticky md:top-24 md:self-start">
               <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {extractYtVideoId(currentTrack.audioUrl) ? (
@@ -1997,7 +1997,7 @@ export default function HomePage() {
                         className="h-full w-full object-cover"
                       />
                     ) : (
-                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle,#241d12,#0d0b08)]">
+                      <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-transparent">
                         <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[#d4af6a]/70">
                           <div className="h-8 w-8 rounded-full bg-[#fae8b8]" />
                         </div>
@@ -2021,7 +2021,7 @@ export default function HomePage() {
                     className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-[radial-gradient(circle,#241d12,#0d0b08)]">
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-3 bg-transparent">
                     <div className="flex h-28 w-28 items-center justify-center rounded-full border-4 border-[#d4af6a]/70">
                       <div className="h-8 w-8 rounded-full bg-[#fae8b8]" />
                     </div>
@@ -2320,7 +2320,7 @@ export default function HomePage() {
                                   ? "text-[#fae8b8]"
                                   : isPicked
                                     ? "text-[#d4af6a]"
-                                    : "text-[#f4eee2]/40 hover:text-[#f4eee2]/80"
+                                    : "text-[#f4eee2]/65 hover:text-[#f4eee2]/80"
                               }`}
                             >
                               {line.text}
@@ -2374,7 +2374,7 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="mx-auto grid max-w-[1440px] grid-cols-3 items-center gap-4 px-5 py-3">
+        <div className="mx-auto grid max-w-none grid-cols-3 items-center gap-4 px-5 py-3">
           <div className="flex items-center gap-3">
             <button
               onClick={() => stepTrack(-1)}

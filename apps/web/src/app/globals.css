@@ -68,14 +68,14 @@ body > * {
 /* Спокойное полупрозрачное стекло без полос и анимаций поверх контента */
 main,
 aside {
-  background: rgba(10, 8, 4, 0.62) !important;
-  backdrop-filter: blur(16px);
+  background: rgba(8, 6, 3, 0.24) !important;
+  backdrop-filter: blur(10px);
 }
 
 header,
 footer {
-  background: rgba(9, 7, 3, 0.78) !important;
-  backdrop-filter: blur(18px);
+  background: rgba(8, 6, 3, 0.34) !important;
+  backdrop-filter: blur(12px);
 }
 .cmp-modal-overlay {
   position: fixed !important;
