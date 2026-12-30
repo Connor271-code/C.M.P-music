@@ -39,6 +39,7 @@ interface ProfileData {
   bio: string;
   tgChannel: string;
   bannerUrl: string;
+  avatarUrl: string;
   followedArtists: string[];
 }
 
@@ -53,6 +54,7 @@ const DEFAULT_PROFILE: ProfileData = {
   bio: "сделано с душой для своих",
   tgChannel: "",
   bannerUrl: "",
+  avatarUrl: "",
   followedArtists: [],
 };
 
@@ -82,6 +84,64 @@ function normalizeTgHref(raw: string): string {
   if (!trimmed) return "";
   if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
   return "https://t.me" + trimmed.replace(/^@/, "");
+}
+
+function parseExternalMusicUrl(raw: string): {
+  title: string;
+  artist: string;
+  embedUrl: string;
+} | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  try {
+    const u = new URL(trimmed.startsWith("http") ? trimmed : "https://" + trimmed);
+    const host = u.hostname.replace(/^www\./, "").toLowerCase();
+
+    if (host === "spotify.com") {
+      const parts = u.pathname.split("/").filter(Boolean);
+      const kind = parts.find((p) => p === "track" || p === "album" || p === "playlist");
+      if (!kind) return null;
+      const id = parts[parts.indexOf(kind) + 1];
+      if (!id) return null;
+      return {
+        title: `Spotify ${kind} (${id.slice(0, 6)})`,
+        artist: "Spotify",
+        embedUrl: `https://spotify.com{kind}/${id}?theme=0`,
+      };
+    }
+
+    if (host === "youtu.be") {
+      const id = u.pathname.replace("/", "").trim();
+      if (!id) return null;
+      return {
+        title: `YouTube (${id.slice(0, 6)})`,
+        artist: "YouTube Music",
+        embedUrl: `https://youtube.com{id}`,
+      };
+    }
+
+    if (host === "youtube.com" || host === "youtube.com" || host === "youtube.com") {
+      const v = u.searchParams.get("v");
+      const list = u.searchParams.get("list");
+      if (v) {
+        return {
+          title: `YouTube (${v.slice(0, 6)})`,
+          artist: "YouTube Music",
+          embedUrl: `https://youtube.com{v}`,
+        };
+      }
+      if (list) {
+        return {
+          title: `Плейлист YT (${list.slice(0, 6)})`,
+          artist: "YouTube Music",
+          embedUrl: `https://youtube.com{list}`,
+        };
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
 }
 
 function readAudioDurationMs(url: string): Promise<number> {
@@ -202,6 +262,9 @@ export default function HomePage() {
   const [editingProfile, setEditingProfile] = useState(false);
   const [friends, setFriends] = useState<FriendItem[]>([]);
   const [addingFriend, setAddingFriend] = useState(false);
+  const [addingLink, setAddingLink] = useState(false);
+  const [externalUrl, setExternalUrl] = useState("");
+  const [externalTitle, setExternalTitle] = useState("");
   const [friendName, setFriendName] = useState("");
   const [friendArtist, setFriendArtist] = useState("");
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
@@ -387,6 +450,40 @@ export default function HomePage() {
     updateProfile({ ...profile, followedArtists: nextList });
   }
 
+  function handleAvatarUpload(file: File | null) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateProfile({ ...profile, avatarUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleAddExternalLink() {
+    const parsed = parseExternalMusicUrl(externalUrl);
+    if (!parsed) {
+      setSyncNotice("Вставь ссылку на трек/плейлист Spotify или YouTube / YouTube Music.");
+      return;
+    }
+    const newTrack: Track = {
+      id: "ext-" + crypto.randomUUID(),
+      title: externalTitle.trim() || parsed.title,
+      artist: parsed.artist,
+      durationMs: 180_000,
+      audioUrl: "embed:" + parsed.embedUrl,
+      lrcRaw: "",
+    };
+    setTracks((prev) => [newTrack, ...prev]);
+    setActiveTrackId(newTrack.id);
+    setView("player");
+    setExternalUrl("");
+    setExternalTitle("");
+    setAddingLink(false);
+    setSyncNotice("");
+  }
+
   function handleBannerUpload(file: File | null) {
     if (!file) return;
     const reader = new FileReader();
@@ -433,7 +530,7 @@ export default function HomePage() {
       return next;
     });
 
-    if (track.audioUrl && engineRef.current) {
+    if (track.audioUrl && !track.audioUrl.startsWith("embed:") && engineRef.current) {
       const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
       await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
       if (startAtMs > 0) {
@@ -656,7 +753,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
           <img
-            src="/cmp-avatar.png"
+            src={profile.avatarUrl || "/cmp-avatar.png"}
             alt="C.M.P Connor Morris audio"
             className="h-10 w-10 rounded-full border border-[#d4af6a]/70 object-cover"
           />
@@ -694,6 +791,12 @@ export default function HomePage() {
             </button>
           </div>
 
+          <button
+            onClick={() => setAddingLink((v) => !v)}
+            className="rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3.5 py-2 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+          >
+            + YT / Spotify
+          </button>
           <label className="cursor-pointer rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3.5 py-2 text-xs font-medium text-[#f4eee2] hover:border-[#fae8b8]">
             + MP3 / LRC
             <input
@@ -713,6 +816,37 @@ export default function HomePage() {
           </button>
         </div>
       </header>
+
+      {addingLink && (
+        <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
+          <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#d4af6a]/35 bg-[#120f0a] p-3">
+            <input
+              value={externalUrl}
+              onChange={(e) => setExternalUrl(e.target.value)}
+              placeholder="Ссылка на трек или плейлист YouTube Music / Spotify"
+              className="min-w-[240px] flex-1 rounded-full border border-[#d4af6a]/25 bg-[#090806] px-4 py-1.5 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
+            />
+            <input
+              value={externalTitle}
+              onChange={(e) => setExternalTitle(e.target.value)}
+              placeholder="Название (необязательно)"
+              className="w-48 rounded-full border border-[#d4af6a]/25 bg-[#090806] px-4 py-1.5 text-xs text-[#f4eee2] outline-none"
+            />
+            <button
+              onClick={handleAddExternalLink}
+              className="rounded-full bg-[#d4af6a] px-4 py-1.5 text-xs font-bold text-[#0a0907]"
+            >
+              Добавить
+            </button>
+            <button
+              onClick={() => setAddingLink(false)}
+              className="rounded-full px-2 py-1 text-xs text-[#9e8e70]"
+            >
+              ✕
+            </button>
+          </div>
+        </div>
+      )}
 
       {remoteSync && (
         <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
@@ -781,11 +915,22 @@ export default function HomePage() {
               </div>
 
               <div className="relative px-5 pt-12 pb-5 text-sm">
-                <img
-                  src="/cmp-avatar.png"
-                  alt="Аватар"
-                  className="absolute -top-10 left-5 h-20 w-20 rounded-full border-2 border-[#080706] object-cover ring-2 ring-[#d4af6a]/75"
-                />
+                <label className="group absolute -top-10 left-5 h-20 w-20 cursor-pointer overflow-hidden rounded-full border-2 border-[#080706] ring-2 ring-[#d4af6a]/75">
+                  <img
+                    src={profile.avatarUrl || "/cmp-avatar.png"}
+                    alt="Аватар"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-[#080706]/70 text-[10px] font-semibold text-[#fae8b8] opacity-0 transition group-hover:opacity-100">
+                    Аватар
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleAvatarUpload(e.target.files?.[0] ?? null)}
+                  />
+                </label>
 
                 {editingProfile ? (
                   <div className="space-y-2">
@@ -1139,7 +1284,14 @@ export default function HomePage() {
           <main className="grid gap-6 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
             <div className="flex flex-col items-center justify-center gap-5">
               <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
-                {currentTrack.coverUrl ? (
+                {currentTrack.audioUrl.startsWith("embed:") ? (
+                  <iframe
+                    src={currentTrack.audioUrl.slice(6)}
+                    title={currentTrack.title}
+                    allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+                    className="h-full w-full border-0"
+                  />
+                ) : currentTrack.coverUrl ? (
                   <img
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
