@@ -8,18 +8,30 @@ workflows:
     scripts:
       - name: Install pnpm and Rust Android target
         script: |
+          set -e
           npm install -g pnpm@9
-          curl --proto '=https' --tlsv1.2 -sSf https://rustup.rs | sh -s -- -y --default-toolchain stable
+          if [ ! -f "$HOME/.cargo/env" ]; then
+            curl --proto '=https' --tlsv1.2 -sSf https://rustup.rs | sh -s -- -y --default-toolchain stable
+          fi
           source "$HOME/.cargo/env"
           rustup target add aarch64-linux-android
       - name: Install Android NDK 27
         script: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
+          set -e
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          SDKMANAGER="$(which sdkmanager 2>/dev/null || find "$SDK_DIR" -name sdkmanager 2>/dev/null | head -n 1)"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
       - name: Install JS deps and build APK
         script: |
+          set -e
           source "$HOME/.cargo/env"
-          export NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          SDK_DIR="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Library/Android/sdk}}"
+          export ANDROID_HOME="$SDK_DIR"
+          export ANDROID_SDK_ROOT="$SDK_DIR"
+          export NDK_HOME="$SDK_DIR/ndk/27.2.12479018"
           pnpm install --no-frozen-lockfile
           pnpm exec tauri icon apps/web/public/cmp-avatar.png -o src-tauri/icons
           pnpm exec tauri android init --ci
