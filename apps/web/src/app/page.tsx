@@ -1,4 +1,5 @@
 "use client";
+import { DeepSearchModal } from "../components/DeepSearchModal";
 import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
 import { useEffect, useMemo, useRef, useState } from "react";
