@@ -1763,48 +1763,6 @@ export default function HomePage() {
                   >
                     {isCurrentArtistFollowed ? "В подписках ✓" : "+ Подписаться"}
                   </button>
-                  {!currentTrack.audioUrl.startsWith("embed:") ? (
-                    <button
-                      onClick={() => {
-                        void (async () => {
-                          await engineRef.current?.pause();
-                          setIsPlaying(false);
-                          const embed = await resolveFullYouTubeEmbed(
-                            currentTrack.artist,
-                            currentTrack.title,
-                          );
-                          setTracks((prev) =>
-                            prev.map((t) =>
-                              t.id === currentTrack.id
-                                ? { ...t, album: t.audioUrl, audioUrl: "embed:" + embed }
-                                : t,
-                            ),
-                          );
-                        })();
-                      }}
-                      className="rounded-full border border-[#d4af6a]/50 bg-[#1f180c] px-4 py-1 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
-                    >
-                      Полная версия (YT)
-                    </button>
-                  ) : (
-                    currentTrack.album?.startsWith("http") && (
-                      <button
-                        onClick={() => {
-                          const restored: Track = {
-                            ...currentTrack,
-                            audioUrl: currentTrack.album!,
-                          };
-                          setTracks((prev) =>
-                            prev.map((t) => (t.id === currentTrack.id ? restored : t)),
-                          );
-                          void selectTrack(restored, 0, true);
-                        }}
-                        className="rounded-full border border-[#d4af6a]/50 bg-[#1f180c] px-4 py-1 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
-                      >
-                        Вернуть аудио
-                      </button>
-                    )
-                  )}
                 </div>
               </div>
             </div>
