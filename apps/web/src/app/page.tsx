@@ -12,6 +12,11 @@ import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
 import { AuthBar } from "../components/AuthBar";
 import {
+  fetchCloudProfile,
+  saveCloudProfile,
+  uploadProfileImage,
+} from "../lib/cloudProfile";
+import {
   fetchCloudTracks,
   saveCatalogTrackToCloud,
   resolveCachedAudioUrl,
@@ -449,6 +454,33 @@ export default function HomePage() {
       }
     };
 
+    void fetchCloudProfile().then((cloudProf) => {
+      if (!cloudProf) return;
+      setProfile((prev) => {
+        const merged: ProfileData = {
+          ...prev,
+          ...(cloudProf.name !== undefined ? { name: cloudProf.name } : {}),
+          ...(cloudProf.bio !== undefined ? { bio: cloudProf.bio } : {}),
+          ...(cloudProf.tgChannel !== undefined ? { tgChannel: cloudProf.tgChannel } : {}),
+          ...(cloudProf.avatarUrl ? { avatarUrl: cloudProf.avatarUrl } : {}),
+          ...(cloudProf.bannerUrl ? { bannerUrl: cloudProf.bannerUrl } : {}),
+          ...(cloudProf.followedArtists && cloudProf.followedArtists.length > 0
+            ? { followedArtists: cloudProf.followedArtists }
+            : {}),
+        };
+        window.localStorage.setItem("cmp_profile_v1", JSON.stringify(merged));
+        return merged;
+      });
+      if (cloudProf.friends && cloudProf.friends.length > 0) {
+        setFriends(cloudProf.friends);
+        window.localStorage.setItem("cmp_friends_v1", JSON.stringify(cloudProf.friends));
+      }
+      if (cloudProf.playCounts && Object.keys(cloudProf.playCounts).length > 0) {
+        setPlayCounts(cloudProf.playCounts);
+        window.localStorage.setItem("cmp_plays_v1", JSON.stringify(cloudProf.playCounts));
+      }
+    });
+
     void fetchCloudTracks().then((cloudTracks) => {
       if (cloudTracks.length > 0) {
         setTracks((prev) => {
@@ -662,6 +694,7 @@ export default function HomePage() {
         setPlayCounts((prev) => {
           const next = { ...prev, [key]: (prev[key] ?? 0) + 1 };
           window.localStorage.setItem("cmp_plays_v1", JSON.stringify(next));
+          void saveCloudProfile({ playCounts: next });
           return next;
         });
       }
@@ -671,6 +704,14 @@ export default function HomePage() {
   function updateProfile(next: ProfileData) {
     setProfile(next);
     window.localStorage.setItem("cmp_profile_v1", JSON.stringify(next));
+    void saveCloudProfile({
+      name: next.name,
+      bio: next.bio,
+      tgChannel: next.tgChannel,
+      avatarUrl: next.avatarUrl,
+      bannerUrl: next.bannerUrl,
+      followedArtists: next.followedArtists,
+    });
   }
 
   function toggleFollowArtist(artist: string) {
@@ -686,13 +727,19 @@ export default function HomePage() {
 
   function handleAvatarUpload(file: File | null) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        updateProfile({ ...profile, avatarUrl: reader.result });
+    void uploadProfileImage(file, "avatar").then((publicUrl) => {
+      if (publicUrl) {
+        updateProfile({ ...profile, avatarUrl: publicUrl });
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          updateProfile({ ...profile, avatarUrl: reader.result });
+        }
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function handleAddExternalLink() {
@@ -720,13 +767,19 @@ export default function HomePage() {
 
   function handleBannerUpload(file: File | null) {
     if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        updateProfile({ ...profile, bannerUrl: reader.result });
+    void uploadProfileImage(file, "banner").then((publicUrl) => {
+      if (publicUrl) {
+        updateProfile({ ...profile, bannerUrl: publicUrl });
+        return;
       }
-    };
-    reader.readAsDataURL(file);
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === "string") {
+          updateProfile({ ...profile, bannerUrl: reader.result });
+        }
+      };
+      reader.readAsDataURL(file);
+    });
   }
 
   function handleAddFriend() {
@@ -742,6 +795,7 @@ export default function HomePage() {
     ];
     setFriends(next);
     window.localStorage.setItem("cmp_friends_v1", JSON.stringify(next));
+    void saveCloudProfile({ friends: next });
     setFriendName("");
     setFriendArtist("");
     setAddingFriend(false);
