@@ -619,6 +619,50 @@ export default function HomePage() {
     };
   }, [searchQuery]);
 
+  async function playArtistSong(song: Track) {
+    setTracks((prev) => {
+      const key = makeTrackKey(song.title, song.artist);
+      if (prev.some((t) => makeTrackKey(t.title, t.artist) === key)) return prev;
+      return [song, ...prev];
+    });
+
+    await selectTrack(song, 0, true);
+
+    void (async () => {
+      const [foundLrc, ytApi, embed] = await Promise.all([
+        fetchLyricsFromLrcLib(song.title, song.artist, song.durationMs, song.album),
+        loadYtApiWithTimeout(3500),
+        resolveFullYouTubeEmbed(song.artist, song.title),
+      ]);
+
+      const upgraded: Track =
+        ytApi && embed.includes("/embed/")
+          ? {
+              ...song,
+              album: song.audioUrl.startsWith("http") ? song.audioUrl : song.album,
+              audioUrl: "embed:" + embed,
+              lrcRaw: foundLrc || song.lrcRaw,
+            }
+          : { ...song, lrcRaw: foundLrc || song.lrcRaw };
+
+      if (upgraded.audioUrl.startsWith("embed:")) {
+        await engineRef.current?.pause();
+        setIsPlaying(false);
+      }
+
+      const saved = await saveCatalogTrackToCloud(upgraded, foundLrc);
+      const key = makeTrackKey(song.title, song.artist);
+      setTracks((prev) =>
+        prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
+      );
+      setActiveTrackId(saved.id);
+      if (foundLrc) {
+        const parsed = parseLrc(foundLrc);
+        setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
+      }
+    })();
+  }
+
   async function pickCatalogArtist(artist: {
     id: number;
     name: string;
@@ -628,18 +672,27 @@ export default function HomePage() {
     setShowSuggestions(false);
     setSearchQuery("");
     setCatalogArtists([]);
+    setArtistProfile({
+      ...artist,
+      songs: [],
+      loading: true,
+    });
+    setView("artist");
 
     const lookupBase = "https://" + "itunes." + "apple.com" + "/lookup";
     const params = new URLSearchParams({
       id: String(artist.id),
       entity: "song",
       country: "RU",
-      limit: "25",
+      limit: "30",
     });
 
     try {
       const res = await fetch(lookupBase + "?" + params.toString());
-      if (!res.ok) return;
+      if (!res.ok) {
+        setArtistProfile((prev) => (prev ? { ...prev, loading: false } : null));
+        return;
+      }
       const data = (await res.json()) as {
         results?: Array<{
           wrapperType?: string;
@@ -671,70 +724,17 @@ export default function HomePage() {
         const bPrimary = b.artist.toLowerCase().startsWith(targetName) ? 1 : 0;
         return bPrimary - aPrimary;
       });
-      if (songs.length === 0) return;
 
-      setTracks((prev) => {
-        const seen = new Set(prev.map((t) => makeTrackKey(t.title, t.artist)));
-        const fresh = songs.filter((s) => !seen.has(makeTrackKey(s.title, s.artist)));
-        return [...fresh, ...prev];
+      setArtistProfile({
+        ...artist,
+        coverUrl: artist.coverUrl || songs[0]?.coverUrl || "",
+        songs,
+        loading: false,
       });
-
-      await selectTrack(songs[0], 0, true);
-      void (async () => {
-        const [ytApi, embed] = await Promise.all([
-          loadYtApiWithTimeout(3500),
-          resolveFullYouTubeEmbed(songs[0].artist, songs[0].title),
-        ]);
-        if (!ytApi || !embed.includes("/embed/")) return;
-        await engineRef.current?.pause();
-        setIsPlaying(false);
-        const key = makeTrackKey(songs[0].title, songs[0].artist);
-        setTracks((prev) =>
-          prev.map((t) =>
-            makeTrackKey(t.title, t.artist) === key
-              ? { ...t, album: t.audioUrl.startsWith("http") ? t.audioUrl : t.album, audioUrl: "embed:" + embed }
-              : t,
-          ),
-        );
-      })();
-
-      const foundLrc = await fetchLyricsFromLrcLib(
-        songs[0].title,
-        songs[0].artist,
-        songs[0].durationMs,
-        songs[0].album,
-      );
-      const savedFirst = await saveCatalogTrackToCloud(songs[0], foundLrc);
-      const firstKey = makeTrackKey(songs[0].title, songs[0].artist);
-      setTracks((prev) =>
-        prev.map((t) => (makeTrackKey(t.title, t.artist) === firstKey ? savedFirst : t)),
-      );
-      setActiveTrackId(savedFirst.id);
-      if (foundLrc) {
-        const parsed = parseLrc(foundLrc);
-        setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
-      }
     } catch {
-      // ошибка сети при загрузке треков артиста
+      setArtistProfile((prev) => (prev ? { ...prev, loading: false } : null));
     }
   }
-
-  useEffect(() => {
-    if (currentTrack && isPlaying) {
-      pushSync(currentTrack, positionMs, false);
-      const key = makeTrackKey(currentTrack.title, currentTrack.artist);
-      if (positionMs >= 15_000 && countedPlayKeyRef.current !== key) {
-        countedPlayKeyRef.current = key;
-        setPlayCounts((prev) => {
-          const next = { ...prev, [key]: (prev[key] ?? 0) + 1 };
-          window.localStorage.setItem("cmp_plays_v1", JSON.stringify(next));
-          void saveCloudProfile({ playCounts: next });
-          return next;
-        });
-      }
-    }
-  }, [currentTrack, isPlaying, positionMs]);
-
   function updateProfile(next: ProfileData) {
     setProfile(next);
     window.localStorage.setItem("cmp_profile_v1", JSON.stringify(next));
