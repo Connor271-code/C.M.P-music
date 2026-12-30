@@ -87,6 +87,15 @@ function normalizeTgHref(raw: string): string {
   return "https://t.me" + trimmed.replace(/^@/, "");
 }
 
+function buildYouTubeSearchEmbedUrl(artist: string, title: string): string {
+  const q = [artist, title, "audio"].filter(Boolean).join(" ").trim();
+  return (
+    "https://" +
+    "youtube.com" +
+    encodeURIComponent(q)
+  );
+}
+
 function parseExternalMusicUrl(raw: string): {
   title: string;
   artist: string;
@@ -363,7 +372,7 @@ export default function HomePage() {
     if (!deviceRef.current.id) return;
     lastPushRef.current = now;
 
-    void fetch("http://127.0.0", {
+    void fetch("http://127.0.0.1:45821/presence", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
@@ -1580,12 +1589,34 @@ export default function HomePage() {
               <div className="w-full max-w-[340px] text-center">
                 <h1 className="truncate text-2xl font-bold text-[#f4eee2]">{currentTrack.title}</h1>
                 <p className="mt-1 truncate text-sm text-[#9e8e70]">{currentTrack.artist}</p>
-                <button
-                  onClick={() => toggleFollowArtist(currentTrack.artist)}
-                  className="mt-3 rounded-full border border-[#d4af6a]/40 bg-[#14110d] px-4 py-1 text-xs text-[#fae8b8] hover:border-[#fae8b8]"
-                >
-                  {isCurrentArtistFollowed ? "В подписках ✓" : "+ Подписаться"}
-                </button>
+                <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    onClick={() => toggleFollowArtist(currentTrack.artist)}
+                    className="rounded-full border border-[#d4af6a]/40 bg-[#14110d] px-4 py-1 text-xs text-[#fae8b8] hover:border-[#fae8b8]"
+                  >
+                    {isCurrentArtistFollowed ? "В подписках ✓" : "+ Подписаться"}
+                  </button>
+                  {!currentTrack.audioUrl.startsWith("embed:") && (
+                    <button
+                      onClick={() => {
+                        void engineRef.current?.pause();
+                        setIsPlaying(false);
+                        const embed = buildYouTubeSearchEmbedUrl(
+                          currentTrack.artist,
+                          currentTrack.title,
+                        );
+                        setTracks((prev) =>
+                          prev.map((t) =>
+                            t.id === currentTrack.id ? { ...t, audioUrl: "embed:" + embed } : t,
+                          ),
+                        );
+                      }}
+                      className="rounded-full border border-[#d4af6a]/50 bg-[#1f180c] px-4 py-1 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+                    >
+                      Полная версия (YT)
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
 
