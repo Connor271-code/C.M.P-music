@@ -8,6 +8,8 @@ interface YtPlayerInstance {
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   setVolume: (vol: number) => void;
+  mute: () => void;
+  unMute: () => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   destroy: () => void;
@@ -117,7 +119,7 @@ export function YouTubeFullPlayer({
         videoId: activeVideoRef.current,
         width: "100%",
         height: "100%",
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: window.location.origin },
         events: {
           onReady: (e) => {
             readyRef.current = true;
@@ -191,6 +193,8 @@ export function YouTubeFullPlayer({
     endedFiredForRef.current = "";
     wantPlayRef.current = true;
     if (readyRef.current && instanceRef.current && videoId) {
+      instanceRef.current.unMute?.();
+      instanceRef.current.setVolume?.(Math.round(volumeRef.current * 100));
       instanceRef.current.loadVideoById(videoId);
       instanceRef.current.playVideo();
     }
@@ -205,6 +209,8 @@ export function YouTubeFullPlayer({
     if (!command || !p) return;
     if (command.type === "play") {
       wantPlayRef.current = true;
+      p.unMute?.();
+      p.setVolume?.(Math.round(volumeRef.current * 100));
       p.playVideo?.();
     }
     if (command.type === "pause") {

@@ -2625,7 +2625,7 @@ export default function HomePage() {
                   <>
                     <div
                       aria-hidden="true"
-                      className="pointer-events-none fixed right-0 bottom-0 z-0 h-[202px] w-[202px] opacity-[0.02]"
+                      className="pointer-events-none fixed right-0 bottom-0 z-0 h-[202px] w-[202px] opacity-10"
                     >
                       <YouTubeFullPlayer
                         videoId={extractYtVideoId(currentTrack.audioUrl)!}
