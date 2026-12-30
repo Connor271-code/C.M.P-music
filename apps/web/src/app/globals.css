@@ -2,23 +2,23 @@
 
 :root {
   color-scheme: dark;
-  --gold-shine: #fff2be;
-  --gold-bright: #f5c542;
+  --gold-shine: #fff4c6;
+  --gold-bright: #f7c948;
   --gold-deep: #b87b16;
 }
 
 @keyframes auroraDrift {
   0% {
-    transform: translate3d(-6%, -3%, 0) rotate(-4deg) scale(1.04);
-    opacity: 0.78;
+    transform: translate3d(-7%, -4%, 0) rotate(-5deg) scale(1.05);
+    opacity: 0.8;
   }
   50% {
-    transform: translate3d(6%, 4%, 0) rotate(3deg) scale(1.12);
+    transform: translate3d(7%, 4%, 0) rotate(4deg) scale(1.14);
     opacity: 1;
   }
   100% {
-    transform: translate3d(-4%, 2%, 0) rotate(-2deg) scale(1.06);
-    opacity: 0.84;
+    transform: translate3d(-4%, 3%, 0) rotate(-2deg) scale(1.08);
+    opacity: 0.86;
   }
 }
 
@@ -31,6 +31,24 @@
   }
   100% {
     background-position: 0% 50%;
+  }
+}
+
+@keyframes sheenSweep {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 0.55;
+  }
+  45% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
+  }
+  100% {
+    transform: translateX(220%) skewX(-22deg);
+    opacity: 0;
   }
 }
 
@@ -55,22 +73,22 @@ body::after {
 /* Ленты золотого северного сияния */
 body::before {
   background:
-    radial-gradient(ellipse 58% 26% at 22% 18%, rgba(255, 240, 178, 0.42), rgba(245, 197, 66, 0.16) 45%, transparent 72%),
-    radial-gradient(ellipse 64% 28% at 78% 26%, rgba(245, 197, 66, 0.36), rgba(184, 123, 22, 0.14) 48%, transparent 76%),
-    conic-gradient(from 195deg at 50% 8%, transparent 0deg, rgba(255, 242, 190, 0.24) 38deg, rgba(245, 197, 66, 0.30) 68deg, transparent 112deg, rgba(255, 224, 122, 0.20) 170deg, transparent 225deg);
-  filter: blur(46px) saturate(1.45);
+    radial-gradient(ellipse 58% 26% at 22% 18%, rgba(255, 242, 184, 0.48), rgba(247, 201, 72, 0.2) 45%, transparent 72%),
+    radial-gradient(ellipse 64% 28% at 78% 26%, rgba(247, 201, 72, 0.42), rgba(184, 123, 22, 0.16) 48%, transparent 76%),
+    conic-gradient(from 195deg at 50% 8%, transparent 0deg, rgba(255, 244, 198, 0.28) 38deg, rgba(247, 201, 72, 0.34) 68deg, transparent 112deg, rgba(255, 224, 122, 0.24) 170deg, transparent 225deg);
+  filter: blur(44px) saturate(1.55);
   mix-blend-mode: screen;
-  animation: auroraDrift 14s ease-in-out infinite alternate;
+  animation: auroraDrift 12s ease-in-out infinite alternate;
 }
 
 /* Вторая волна бликов снизу и справа */
 body::after {
   background:
-    radial-gradient(ellipse 52% 24% at 62% 76%, rgba(255, 232, 148, 0.26), rgba(212, 152, 34, 0.10) 50%, transparent 75%),
-    radial-gradient(ellipse 42% 20% at 18% 82%, rgba(245, 197, 66, 0.22), transparent 72%);
-  filter: blur(58px) saturate(1.35);
+    radial-gradient(ellipse 52% 24% at 62% 76%, rgba(255, 234, 152, 0.3), rgba(212, 152, 34, 0.12) 50%, transparent 75%),
+    radial-gradient(ellipse 42% 20% at 18% 82%, rgba(247, 201, 72, 0.26), transparent 72%);
+  filter: blur(54px) saturate(1.4);
   mix-blend-mode: screen;
-  animation: auroraDrift 19s ease-in-out infinite alternate-reverse;
+  animation: auroraDrift 16s ease-in-out infinite alternate-reverse;
 }
 
 body > * {
@@ -78,55 +96,96 @@ body > * {
   z-index: 1;
 }
 
-/* Прозрачные глянцевые поверхности вместо матового чёрного */
+/* Переливающиеся глянцевые панели */
 main,
 aside {
+  position: relative;
+  overflow: hidden;
   background: linear-gradient(
-    155deg,
-    rgba(38, 28, 10, 0.46) 0%,
-    rgba(12, 9, 4, 0.56) 52%,
-    rgba(28, 20, 7, 0.44) 100%
+    125deg,
+    rgba(46, 33, 11, 0.52) 0%,
+    rgba(13, 10, 4, 0.62) 34%,
+    rgba(72, 52, 16, 0.42) 52%,
+    rgba(12, 9, 4, 0.62) 72%,
+    rgba(38, 27, 9, 0.5) 100%
   ) !important;
-  backdrop-filter: blur(18px) saturate(1.35);
+  background-size: 260% 260% !important;
+  animation: goldShimmer 11s ease-in-out infinite;
+  backdrop-filter: blur(18px) saturate(1.4);
   box-shadow:
-    inset 0 1px 0 rgba(255, 244, 198, 0.38),
-    inset 0 0 28px rgba(245, 197, 66, 0.08);
+    inset 0 1px 0 rgba(255, 246, 206, 0.45),
+    inset 0 0 32px rgba(247, 201, 72, 0.11);
+}
+
+/* Бегущий зеркальный луч света по панелям */
+main::after,
+aside::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 244, 198, 0.08) 38%,
+    rgba(255, 248, 220, 0.22) 50%,
+    rgba(247, 201, 72, 0.08) 62%,
+    transparent 100%
+  );
+  animation: sheenSweep 9s ease-in-out infinite;
+}
+
+aside::after {
+  animation-delay: 3.5s;
 }
 
 header,
 footer {
   background: linear-gradient(
-    90deg,
-    rgba(24, 18, 7, 0.72),
-    rgba(14, 10, 4, 0.64),
-    rgba(28, 20, 7, 0.72)
+    105deg,
+    rgba(32, 23, 8, 0.74),
+    rgba(14, 10, 4, 0.66),
+    rgba(52, 37, 12, 0.72),
+    rgba(16, 12, 5, 0.68)
   ) !important;
-  backdrop-filter: blur(20px) saturate(1.4);
+  background-size: 240% 240% !important;
+  animation: goldShimmer 10s ease-in-out infinite;
+  backdrop-filter: blur(20px) saturate(1.45);
   box-shadow:
-    inset 0 1px 0 rgba(255, 242, 190, 0.36),
-    0 8px 32px rgba(245, 197, 66, 0.12);
+    inset 0 1px 0 rgba(255, 244, 198, 0.42),
+    0 8px 34px rgba(247, 201, 72, 0.15);
 }
 
-/* Глянцевое золото на заголовках и активных кнопках */
+/* Глянцевое переливающееся золото на заголовках */
 h1,
 h2,
 h3 {
-  background: linear-gradient(110deg, #fff7d6 0%, #f5c542 42%, #fff2be 68%, #c98a1c 100%);
-  background-size: 220% 220%;
+  background: linear-gradient(110deg, #fff8dc 0%, #f7c948 38%, #fff4c6 62%, #c98a1c 100%);
+  background-size: 240% 240%;
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent !important;
-  text-shadow: 0 0 22px rgba(245, 197, 66, 0.28);
-  animation: goldShimmer 7s ease-in-out infinite;
+  text-shadow: 0 0 24px rgba(247, 201, 72, 0.34);
+  animation: goldShimmer 5.5s ease-in-out infinite;
 }
 
 main button,
 main label,
 aside button,
 aside label {
+  background-image: linear-gradient(
+    120deg,
+    rgba(255, 244, 198, 0.06) 0%,
+    rgba(247, 201, 72, 0.02) 45%,
+    rgba(255, 246, 208, 0.12) 55%,
+    rgba(247, 201, 72, 0.02) 100%
+  );
+  background-size: 240% 240%;
+  animation: goldShimmer 8s ease-in-out infinite;
   box-shadow:
-    inset 0 1px 0 rgba(255, 245, 204, 0.30),
-    0 4px 18px rgba(245, 197, 66, 0.08);
+    inset 0 1px 0 rgba(255, 246, 208, 0.34),
+    0 4px 18px rgba(247, 201, 72, 0.1);
   transition: box-shadow 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
 }
 
@@ -134,8 +193,8 @@ main button:hover,
 main label:hover,
 aside button:hover,
 aside label:hover {
-  border-color: rgba(255, 240, 178, 0.85) !important;
+  border-color: rgba(255, 244, 198, 0.9) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 250, 224, 0.65),
-    0 0 24px rgba(245, 197, 66, 0.34);
+    inset 0 1px 0 rgba(255, 250, 224, 0.72),
+    0 0 28px rgba(247, 201, 72, 0.4);
 }

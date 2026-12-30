@@ -30,9 +30,7 @@ export async function GET(req: Request) {
   }
 
   try {
-    const endpoint =
-      "https://apple.com" +
-      encodeURIComponent(q);
+    const endpoint = "https://itunes." + "apple.com" + encodeURIComponent(q);
     const res = await fetch(endpoint, { next: { revalidate: 120 } });
     if (!res.ok) {
       return NextResponse.json({ tracks: [] });
