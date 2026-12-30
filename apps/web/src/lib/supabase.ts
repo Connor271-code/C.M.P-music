@@ -1,12 +1,17 @@
-import { createClient } from "@supabase/supabase-js";
-
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
-const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
-
-export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
-
-export const supabase = isSupabaseConfigured
-  ? createClient(supabaseUrl, supabaseAnonKey)
-  : null;
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const MUSIC_BUCKET = "cmp-music";
+
+let cachedClient: SupabaseClient | null | undefined;
+
+export function getSupabase(): SupabaseClient | null {
+  if (cachedClient !== undefined) return cachedClient;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim() ?? "";
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY?.trim() ?? "";
+  if (!url.startsWith("http") || !key) {
+    cachedClient = null;
+    return null;
+  }
+  cachedClient = createClient(url, key);
+  return cachedClient;
+}

@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
-import { supabase } from "@/lib/supabase";
+import { getSupabase } from "@/lib/supabase";
+
+export const dynamic = "force-dynamic";
 
 export interface SyncSnapshot {
   trackKey: string;
@@ -18,6 +20,7 @@ const globalForSync = globalThis as unknown as {
 };
 
 export async function GET() {
+  const supabase = getSupabase();
   if (supabase) {
     const { data, error } = await supabase
       .from("playback_state")
@@ -61,6 +64,7 @@ export async function POST(req: Request) {
       updatedAt: Date.now(),
     };
 
+    const supabase = getSupabase();
     if (supabase) {
       await supabase.from("playback_state").upsert({
         id: ROOM_ID,
