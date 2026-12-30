@@ -21,8 +21,10 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [mounted, setMounted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [nickOpen, setNickOpen] = useState(false);
   const [adminOpen, setAdminOpen] = useState(false);
   const [mode, setMode] = useState<"login" | "register">("login");
+  const [usernameInput, setUsernameInput] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [status, setStatus] = useState("");
@@ -43,18 +45,23 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
       .eq("id", user.id)
       .maybeSingle();
 
+    const metaNick =
+      typeof user.user_metadata?.username === "string"
+        ? user.user_metadata.username.trim()
+        : "";
+
     if (row) {
       setProfile({
         id: row.id,
         email: row.email,
-        username: row.username,
+        username: row.username || metaNick || "Слушатель",
         role: row.role === "admin" ? "admin" : "user",
       });
     } else {
       setProfile({
         id: user.id,
         email: user.email ?? "",
-        username: (user.email ?? "user").split("@")[0],
+        username: metaNick || "Слушатель",
         role: "user",
       });
     }
@@ -82,14 +89,20 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
     setStatus("");
     try {
       if (mode === "register") {
+        const cleanNick = usernameInput.trim();
+        if (cleanNick.length < 2) {
+          setStatus("Введи никнейм (от 2 символов)");
+          return;
+        }
         const { error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { data: { username: cleanNick } },
         });
         if (error) {
           setStatus(error.message);
         } else {
-          setStatus("Аккаунт создан (если включено подтверждение почты — проверь письмо)");
+          setStatus("Аккаунт создан — подтверди почту из письма");
           await loadCurrentProfile();
         }
       } else {
@@ -111,12 +124,29 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
     }
   }
 
+  async function handleSaveNick(e: React.FormEvent) {
+    e.preventDefault();
+    const supabase = getSupabase();
+    const cleanNick = usernameInput.trim();
+    if (!supabase || !profile || cleanNick.length < 2) return;
+    setBusy(true);
+    try {
+      await supabase.from("profiles").update({ username: cleanNick }).eq("id", profile.id);
+      await supabase.auth.updateUser({ data: { username: cleanNick } });
+      setProfile({ ...profile, username: cleanNick });
+      setNickOpen(false);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function handleSignOut() {
     const supabase = getSupabase();
     if (!supabase) return;
     await supabase.auth.signOut();
     setProfile(null);
     setAdminOpen(false);
+    setNickOpen(false);
   }
 
   async function handleDeleteTrack(track: Track) {
@@ -162,6 +192,19 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
                   </button>
                 </div>
 
+                {mode === "register" && (
+                  <input
+                    type="text"
+                    required
+                    minLength={2}
+                    maxLength={24}
+                    value={usernameInput}
+                    onChange={(e) => setUsernameInput(e.target.value)}
+                    placeholder="Никнейм"
+                    className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
+                  />
+                )}
+
                 <input
                   type="email"
                   required
@@ -188,6 +231,43 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
                   className="w-full rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] py-2 text-xs font-bold text-[#0a0907] disabled:opacity-50"
                 >
                   {busy ? "Подожди..." : mode === "login" ? "Войти" : "Создать аккаунт"}
+                </button>
+              </form>
+            </div>
+          )}
+
+          {nickOpen && profile && (
+            <div className="cmp-modal-overlay flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+              <form
+                onSubmit={(e) => void handleSaveNick(e)}
+                className="w-full max-w-xs space-y-3 rounded-2xl border border-[#d4af6a]/45 bg-[#0e0b06] p-5 shadow-2xl"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="text-xs font-bold text-[#fae8b8]">Сменить никнейм</div>
+                  <button
+                    type="button"
+                    onClick={() => setNickOpen(false)}
+                    className="text-xs text-[#9e8e70] hover:text-[#f4eee2]"
+                  >
+                    ✕
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  required
+                  minLength={2}
+                  maxLength={24}
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  placeholder="Новый ник"
+                  className="w-full rounded-xl border border-[#d4af6a]/30 bg-[#080705] px-3.5 py-2 text-xs text-[#f4eee2] outline-none focus:border-[#fae8b8]"
+                />
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="w-full rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] py-2 text-xs font-bold text-[#0a0907] disabled:opacity-50"
+                >
+                  Сохранить
                 </button>
               </form>
             </div>
@@ -260,11 +340,21 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
           )}
           <button
             type="button"
-            onClick={() => void handleSignOut()}
-            title={profile.email}
-            className="rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3 py-1.5 text-xs text-[#f4eee2] hover:border-[#fae8b8]"
+            onClick={() => {
+              setUsernameInput(profile.username);
+              setNickOpen(true);
+            }}
+            title="Нажми, чтобы сменить ник"
+            className="rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3 py-1.5 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
           >
-            {profile.username} · Выйти
+            {profile.username}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleSignOut()}
+            className="rounded-full border border-[#d4af6a]/25 bg-[#14110d] px-2.5 py-1.5 text-xs text-[#9e8e70] hover:text-[#f4eee2]"
+          >
+            Выйти
           </button>
         </div>
       ) : (
