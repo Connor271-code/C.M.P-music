@@ -131,7 +131,7 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
     ? createPortal(
         <>
           {modalOpen && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+            <div className="cmp-modal-overlay flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
               <form
                 onSubmit={(e) => void handleSubmit(e)}
                 className="w-full max-w-sm space-y-3 rounded-2xl border border-[#d4af6a]/45 bg-[#0e0b06] p-5 shadow-2xl"
@@ -194,7 +194,7 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
           )}
 
           {adminOpen && profile?.role === "admin" && (
-            <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
+            <div className="cmp-modal-overlay flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
               <div className="flex max-h-[80vh] w-full max-w-lg flex-col rounded-2xl border border-[#fae8b8]/55 bg-[#0e0b06] p-5 shadow-2xl">
                 <div className="mb-3 flex items-center justify-between border-b border-[#d4af6a]/20 pb-2">
                   <div className="text-sm font-bold text-[#fae8b8]">

@@ -77,3 +77,8 @@ footer {
   background: rgba(9, 7, 3, 0.78) !important;
   backdrop-filter: blur(18px);
 }
+.cmp-modal-overlay {
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 9999 !important;
+}
