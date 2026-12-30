@@ -12,6 +12,7 @@ import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
 import {
   fetchCloudTracks,
+  saveCatalogTrackToCloud,
   resolveCachedAudioUrl,
   updateCloudLyrics,
   uploadTrackToCloud,
@@ -249,6 +250,9 @@ export default function HomePage() {
   const [positionMs, setPositionMs] = useState(0);
   const [volume, setVolume] = useState(0.75);
   const [searchQuery, setSearchQuery] = useState("");
+  const [catalogResults, setCatalogResults] = useState<Track[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const [rightTab, setRightTab] = useState<"lyrics" | "queue">("lyrics");
   const [selectedIndices, setSelectedIndices] = useState<number[]>([]);
   const [editingLyrics, setEditingLyrics] = useState(false);
@@ -427,6 +431,70 @@ export default function HomePage() {
       window.clearInterval(timer);
     };
   }, []);
+
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setCatalogResults([]);
+      setCatalogLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setCatalogLoading(true);
+      try {
+        const res = await fetch("/api/search?q=" + encodeURIComponent(q), {
+          signal: controller.signal,
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { tracks?: Track[] };
+          setCatalogResults(data.tracks ?? []);
+        }
+      } catch {
+        // отменённый или оборванный запрос
+      } finally {
+        setCatalogLoading(false);
+      }
+    }, 280);
+
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  async function pickCatalogTrack(candidate: Track) {
+    setShowSuggestions(false);
+    setSearchQuery("");
+    setCatalogResults([]);
+
+    const key = makeTrackKey(candidate.title, candidate.artist);
+    const existing = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
+    if (existing) {
+      await selectTrack(existing, 0, true);
+      return;
+    }
+
+    setTracks((prev) => [candidate, ...prev]);
+    await selectTrack(candidate, 0, true);
+
+    const foundLrc = await fetchLyricsFromLrcLib(
+      candidate.title,
+      candidate.artist,
+      candidate.durationMs,
+      candidate.album,
+    );
+    const saved = await saveCatalogTrackToCloud(candidate, foundLrc);
+    setTracks((prev) =>
+      prev.map((t) => (makeTrackKey(t.title, t.artist) === key ? saved : t)),
+    );
+    setActiveTrackId(saved.id);
+    if (foundLrc) {
+      const parsed = parseLrc(foundLrc);
+      setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
+    }
+  }
 
   useEffect(() => {
     if (currentTrack && isPlaying) {
@@ -763,13 +831,67 @@ export default function HomePage() {
           </div>
         </div>
 
-        <input
-          type="search"
-          value={searchQuery}
-          onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Поиск треков и исполнителей"
-          className="hidden w-full max-w-md rounded-full border border-[#d4af6a]/20 bg-[#12100c] px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/70 outline-none focus:border-[#d4af6a]/60 md:block"
-        />
+        <div className="relative w-full max-w-md">
+          <input
+            type="search"
+            value={searchQuery}
+            onFocus={() => setShowSuggestions(true)}
+            onBlur={() => window.setTimeout(() => setShowSuggestions(false), 180)}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setShowSuggestions(true);
+            }}
+            placeholder="Поиск треков и исполнителей"
+            className="w-full rounded-full border border-[#d4af6a]/30 bg-[#12100c]/90 px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/75 outline-none focus:border-[#fae8b8]"
+          />
+
+          {showSuggestions && searchQuery.trim().length >= 2 && (
+            <div className="absolute top-11 right-0 left-0 z-50 max-h-96 overflow-y-auto rounded-2xl border border-[#d4af6a]/45 bg-[#0d0a05]/95 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+              {catalogLoading ? (
+                <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
+                  Ищу треки...
+                </div>
+              ) : catalogResults.length === 0 ? (
+                <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
+                  Ничего не нашлось — попробуй другое название
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  {catalogResults.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onMouseDown={(e) => {
+                        e.preventDefault();
+                        void pickCatalogTrack(item);
+                      }}
+                      className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
+                    >
+                      <div className="flex min-w-0 items-center gap-3">
+                        <img
+                          src={item.coverUrl}
+                          alt={item.title}
+                          className="h-10 w-10 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-[#fff6dc]">
+                            {item.title}
+                          </div>
+                          <div className="truncate text-[11px] text-[#9e8e70]">
+                            {item.artist}
+                          </div>
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full border border-[#d4af6a]/35 px-2.5 py-0.5 text-[10px] text-[#fae8b8]">
+                        Слушать
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
 
         <div className="flex shrink-0 items-center gap-2">
           <div className="flex rounded-full border border-[#d4af6a]/30 bg-[#12100c] p-0.5 text-xs">

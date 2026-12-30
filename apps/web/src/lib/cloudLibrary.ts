@@ -133,3 +133,38 @@ export async function resolveCachedAudioUrl(remoteUrl: string): Promise<string> 
   }
   return remoteUrl;
 }
+export async function saveCatalogTrackToCloud(track: Track, lrcRaw: string): Promise<Track> {
+  const supabase = getSupabase();
+  if (!supabase) return { ...track, lrcRaw };
+
+  const { data, error } = await supabase
+    .from("tracks")
+    .upsert(
+      {
+        track_key: makeTrackKey(track.title, track.artist),
+        title: track.title,
+        artist: track.artist,
+        album: track.album ?? null,
+        duration_ms: track.durationMs,
+        audio_url: track.audioUrl,
+        cover_url: track.coverUrl ?? null,
+        lrc_raw: lrcRaw,
+      },
+      { onConflict: "track_key" },
+    )
+    .select("*")
+    .single();
+
+  if (error || !data) return { ...track, lrcRaw };
+
+  return {
+    id: data.id,
+    title: data.title,
+    artist: data.artist,
+    album: data.album ?? undefined,
+    durationMs: data.duration_ms ?? track.durationMs,
+    audioUrl: data.audio_url,
+    coverUrl: data.cover_url ?? undefined,
+    lrcRaw: data.lrc_raw ?? lrcRaw,
+  };
+}
