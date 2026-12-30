@@ -276,7 +276,15 @@ export default function HomePage() {
   const countedPlayKeyRef = useRef<string>("");
   const nextTrackRef = useRef<() => void>(() => {});
 
-  const [view, setView] = useState<"home" | "player">("home");
+  const [view, setView] = useState<"home" | "player" | "artist">("home");
+  const [artistProfile, setArtistProfile] = useState<{
+    id: number;
+    name: string;
+    genre: string;
+    coverUrl: string;
+    songs: Track[];
+    loading: boolean;
+  } | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [isPlaying, setIsPlaying] = useState(false);
@@ -1147,7 +1155,7 @@ export default function HomePage() {
                         </div>
                       </div>
                       <span className="shrink-0 rounded-full border border-[#d4af6a]/35 px-2.5 py-0.5 text-[10px] text-[#fae8b8]">
-                        Треки
+                        Профиль
                       </span>
                     </button>
                   ))}
@@ -1659,6 +1667,106 @@ export default function HomePage() {
               </div>
             </section>
           </main>
+        ) : view === "artist" && artistProfile ? (
+          <main className="flex flex-col gap-6 bg-[radial-gradient(circle_at_28%_16%,#241b0e,#070605_65%)] p-6 md:p-8">
+            <div className="flex flex-wrap items-center gap-5 border-b border-[#d4af6a]/20 pb-6">
+              {artistProfile.coverUrl ? (
+                <img
+                  src={artistProfile.coverUrl}
+                  alt={artistProfile.name}
+                  className="h-28 w-28 shrink-0 rounded-full border-2 border-[#d4af6a]/65 object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
+                />
+              ) : (
+                <div className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full border-2 border-[#d4af6a]/65 bg-[#19130a] text-3xl font-bold text-[#fae8b8]">
+                  {artistProfile.name.slice(0, 1).toUpperCase()}
+                </div>
+              )}
+
+              <div className="min-w-0 flex-1">
+                <div className="text-[11px] uppercase tracking-[0.2em] text-[#d4af6a]">
+                  {artistProfile.genre}
+                </div>
+                <h1 className="mt-1 truncate text-3xl font-bold text-[#fff6dc]">
+                  {artistProfile.name}
+                </h1>
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={artistProfile.songs.length === 0}
+                    onClick={() =>
+                      artistProfile.songs[0] && void playArtistSong(artistProfile.songs[0])
+                    }
+                    className="rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-5 py-2 text-xs font-bold text-[#0a0907] disabled:opacity-40"
+                  >
+                    Слушать
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleFollowArtist(artistProfile.name)}
+                    className="rounded-full border border-[#d4af6a]/45 bg-[#14110d] px-4 py-2 text-xs font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+                  >
+                    {profile.followedArtists.some(
+                      (a) => a.toLowerCase() === artistProfile.name.toLowerCase(),
+                    )
+                      ? "В подписках ✓"
+                      : "+ Подписаться"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setView("home")}
+                    className="rounded-full border border-[#d4af6a]/25 px-3.5 py-2 text-xs text-[#9e8e70] hover:text-[#f4eee2]"
+                  >
+                    На главную
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            {artistProfile.loading ? (
+              <p className="py-10 text-center text-xs text-[#9e8e70]">Загружаю треки...</p>
+            ) : artistProfile.songs.length === 0 ? (
+              <p className="py-10 text-center text-xs text-[#9e8e70]">
+                Треки этого исполнителя пока не найдены
+              </p>
+            ) : (
+              <div className="space-y-1.5">
+                {artistProfile.songs.map((song, idx) => (
+                  <button
+                    key={song.id}
+                    type="button"
+                    onClick={() => void playArtistSong(song)}
+                    className="flex w-full items-center justify-between gap-4 rounded-xl border border-transparent px-3 py-2.5 text-left transition hover:border-[#d4af6a]/30 hover:bg-[#17120b]"
+                  >
+                    <div className="flex min-w-0 items-center gap-3.5">
+                      <span className="w-5 shrink-0 text-right text-xs tabular-nums text-[#9e8e70]">
+                        {idx + 1}
+                      </span>
+                      {song.coverUrl ? (
+                        <img
+                          src={song.coverUrl}
+                          alt={song.title}
+                          className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-[#18130c] text-xs text-[#d4af6a]">
+                          ♪
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-[#f4eee2]">
+                          {song.title}
+                        </div>
+                        <div className="truncate text-xs text-[#9e8e70]">{song.artist}</div>
+                      </div>
+                    </div>
+                    <span className="shrink-0 text-xs tabular-nums text-[#9e8e70]">
+                      {formatTime(song.durationMs)}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </main>
         ) : !currentTrack ? (
           <main className="flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,#221b11,#080706_68%)] p-10 text-center">
             <h1 className="text-2xl font-bold text-[#fae8b8]">Трек ещё не выбран</h1>
@@ -1755,7 +1863,26 @@ export default function HomePage() {
 
               <div className="w-full max-w-[340px] text-center">
                 <h1 className="truncate text-2xl font-bold text-[#f4eee2]">{currentTrack.title}</h1>
-                <p className="mt-1 truncate text-sm text-[#9e8e70]">{currentTrack.artist}</p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const localSongs = tracks.filter(
+                      (t) => t.artist.toLowerCase() === currentTrack.artist.toLowerCase(),
+                    );
+                    setArtistProfile({
+                      id: 0,
+                      name: currentTrack.artist,
+                      genre: "Исполнитель",
+                      coverUrl: currentTrack.coverUrl || "",
+                      songs: localSongs,
+                      loading: false,
+                    });
+                    setView("artist");
+                  }}
+                  className="mt-1 max-w-full truncate text-sm text-[#9e8e70] underline decoration-[#d4af6a]/30 hover:text-[#fae8b8]"
+                >
+                  {currentTrack.artist}
+                </button>
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                   <button
                     onClick={() => toggleFollowArtist(currentTrack.artist)}
