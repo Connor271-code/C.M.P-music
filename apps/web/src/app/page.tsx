@@ -296,6 +296,9 @@ export default function HomePage() {
   const nextTrackRef = useRef<() => void>(() => {});
 
   const [view, setView] = useState<"home" | "player" | "artist">("home");
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [shuffleOn, setShuffleOn] = useState(false);
+  const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
   type ArtistRelease = {
     collectionId: number;
     title: string;
@@ -768,6 +771,7 @@ export default function HomePage() {
     setSearchStatus("");
     setEditingLyrics(false);
     setView("player");
+    setSheetOpen(true);
     setPositionMs(0);
     setIsPlaying(false);
     await engineRef.current?.pause();
@@ -1156,6 +1160,17 @@ export default function HomePage() {
   }
 
   nextTrackRef.current = () => {
+    if (repeatMode === "one" && currentTrack) {
+      if (extractYtVideoId(currentTrack.audioUrl)) {
+        setYtCmd({ seq: Date.now(), type: "seek", posMs: 0 });
+        setYtCmd({ seq: Date.now() + 1, type: "play" });
+      } else {
+        void engineRef.current?.seek(0);
+        void engineRef.current?.play();
+      }
+      setPositionMs(0);
+      return;
+    }
     stepTrack(1);
   };
 
@@ -1163,7 +1178,21 @@ export default function HomePage() {
     if (!currentTrack || queueTracks.length <= 1) return;
     const curKey = makeTrackKey(currentTrack.title, currentTrack.artist);
     const idx = queueTracks.findIndex((t) => makeTrackKey(t.title, t.artist) === curKey);
-    const nextIdx = ((idx >= 0 ? idx : 0) + delta + queueTracks.length) % queueTracks.length;
+    if (shuffleOn && delta > 0 && queueTracks.length > 2) {
+      let randIdx = idx;
+      while (randIdx === idx) {
+        randIdx = Math.floor(Math.random() * queueTracks.length);
+      }
+      const picked = queueTracks[randIdx];
+      if (picked) void playArtistSong(picked);
+      return;
+    }
+    const rawNext = (idx >= 0 ? idx : 0) + delta;
+    if (repeatMode === "off" && delta > 0 && rawNext >= queueTracks.length) {
+      setIsPlaying(false);
+      return;
+    }
+    const nextIdx = (rawNext + queueTracks.length) % queueTracks.length;
     const next = queueTracks[nextIdx];
     if (next) void playArtistSong(next);
   }
@@ -3077,6 +3106,49 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+      <YtmPlayerSheet
+        open={sheetOpen}
+        track={currentTrack}
+        isPlaying={isPlaying}
+        positionMs={positionMs}
+        durationMs={durationMs}
+        queue={queueTracks}
+        similar={similarTracks.length > 0 ? similarTracks : recommendedTracks}
+        shuffle={shuffleOn}
+        repeatMode={repeatMode}
+        onClose={() => setSheetOpen(false)}
+        onTogglePlay={() => void togglePlay()}
+        onPrev={() => stepTrack(-1)}
+        onNext={() => stepTrack(1)}
+        onSeek={(next) => {
+          setPositionMs(next);
+          if (currentTrack && extractYtVideoId(currentTrack.audioUrl)) {
+            setYtCmd({ seq: Date.now(), type: "seek", posMs: next });
+          } else {
+            void engineRef.current?.seek(next);
+          }
+        }}
+        onToggleShuffle={() => setShuffleOn((v) => !v)}
+        onCycleRepeat={() =>
+          setRepeatMode((m) => (m === "off" ? "all" : m === "all" ? "one" : "off"))
+        }
+        onSelectTrack={(t) => void playArtistSong(t)}
+        onOpenArtist={(artistName) => {
+          const localSongs = tracks.filter(
+            (t) => t.artist.toLowerCase() === artistName.toLowerCase(),
+          );
+          setArtistProfile({
+            id: 0,
+            name: artistName,
+            genre: "Исполнитель",
+            coverUrl: currentTrack?.coverUrl || "",
+            songs: localSongs,
+            releases: [],
+            loading: false,
+          });
+          setView("artist");
+        }}
+      />
     </div>
   );
 }
