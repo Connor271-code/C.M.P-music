@@ -324,6 +324,7 @@ export default function HomePage() {
   const [friendArtist, setFriendArtist] = useState("");
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
   const [recentTracks, setRecentTracks] = useState<Track[]>([]);
+  const [recommendedTracks, setRecommendedTracks] = useState<Track[]>([]);
 
   const currentTrack = useMemo(
     () => tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -1236,6 +1237,94 @@ export default function HomePage() {
     };
   }, [rightTab, currentTrack?.id, currentTrack?.audioUrl]);
 
+  const recSeedArtist = useMemo(() => {
+    const raw =
+      favoriteArtist ||
+      currentTrack?.artist ||
+      profile.followedArtists[0] ||
+      recentTracks[0]?.artist ||
+      "";
+    if (!raw || raw === "Локальный трек" || raw === "Spotify" || raw === "YouTube Music") {
+      return "";
+    }
+    return raw.split(/[,&]|feat\.|ft\./i)[0].trim();
+  }, [favoriteArtist, currentTrack?.artist, profile.followedArtists, recentTracks]);
+
+  useEffect(() => {
+    if (!recSeedArtist) {
+      setRecommendedTracks([]);
+      return;
+    }
+
+    let cancelled = false;
+    const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+    const params = new URLSearchParams({
+      term: recSeedArtist,
+      media: "music",
+      entity: "song",
+      country: "RU",
+      limit: "15",
+    });
+
+    void fetch(itunesBase + "?" + params.toString())
+      .then((res) => (res.ok ? res.json() : null))
+      .then(
+        (
+          data: {
+            results?: Array<{
+              trackId?: number;
+              trackName?: string;
+              artistName?: string;
+              collectionName?: string;
+              trackTimeMillis?: number;
+              previewUrl?: string;
+              artworkUrl100?: string;
+            }>;
+          } | null,
+        ) => {
+          if (cancelled) return;
+          const seedLow = recSeedArtist.toLowerCase();
+          const curKey = currentTrack
+            ? makeTrackKey(currentTrack.title, currentTrack.artist)
+            : "";
+          const seen = new Set<string>();
+          const items: Track[] = [];
+
+          for (const item of data?.results ?? []) {
+            if (!item.trackName || !item.artistName || !item.previewUrl) continue;
+            const t: Track = {
+              id: "rec-" + String(item.trackId ?? Math.random()),
+              title: item.trackName.trim(),
+              artist: item.artistName.trim(),
+              album: (item.collectionName ?? "").trim(),
+              durationMs: item.trackTimeMillis ?? 30_000,
+              audioUrl: item.previewUrl,
+              coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+            };
+            const k = makeTrackKey(t.title, t.artist);
+            if (k === curKey || seen.has(k)) continue;
+            seen.add(k);
+            items.push(t);
+          }
+
+          items.sort((a, b) => {
+            const aMatch = a.artist.toLowerCase().includes(seedLow) ? 1 : 0;
+            const bMatch = b.artist.toLowerCase().includes(seedLow) ? 1 : 0;
+            return bMatch - aMatch;
+          });
+
+          setRecommendedTracks(items.slice(0, 5));
+        },
+      )
+      .catch(() => {
+        if (!cancelled) setRecommendedTracks([]);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [recSeedArtist, currentTrack?.id]);
+
   function openLyricsEditor() {
     if (!currentTrack) return;
     setDraftLyrics(currentTrack.lrcRaw ?? "");
@@ -1789,10 +1878,12 @@ export default function HomePage() {
               </div>
 
               <div className="p-5">
-                <h3 className="mb-4 text-sm font-bold text-[#fae8b8]">Рекомендуем</h3>
+                <h3 className="mb-4 text-sm font-bold text-[#fae8b8]">
+                  Рекомендуем{recSeedArtist ? ` · ${recSeedArtist}` : ""}
+                </h3>
                 <div className="space-y-3">
                   {Array.from({ length: 5 }).map((_, idx) => {
-                    const track = filteredTracks[idx];
+                    const track = recommendedTracks[idx] ?? filteredTracks[idx];
                     if (!track) {
                       return (
                         <div
@@ -1804,7 +1895,7 @@ export default function HomePage() {
                     return (
                       <button
                         key={`rec-${track.id}-${idx}`}
-                        onClick={() => void selectTrack(track, 0, true)}
+                        onClick={() => void playArtistSong(track)}
                         className="flex h-14 w-full items-center justify-between gap-3 rounded-xl border border-[#d4af6a]/30 bg-[#120f0a] px-3 text-left transition hover:border-[#fae8b8]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
