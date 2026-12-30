@@ -40,7 +40,7 @@ workflows:
           pnpm add -D -w @tauri-apps/cli@^2
           TAURI_BIN="./node_modules/.bin/tauri"
           sips -s format png apps/web/public/cmp-avatar.png --out /tmp/cmp-icon.png
-          "$TAURI_BIN" icon /tmp/cmp-icon.png -o src-tauri/icons
+          "$TAURI_BIN" icon /tmp/cmp-icon.png --fit cover -o src-tauri/icons
           "$TAURI_BIN" android init --ci
           if [ -f src-tauri/android-overlay/patch-android.mjs ]; then
             node src-tauri/android-overlay/patch-android.mjs
