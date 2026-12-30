@@ -30,8 +30,15 @@ export async function GET(req: Request) {
   }
 
   try {
-    const endpoint = "https://itunes." + "apple.com" + encodeURIComponent(q);
-    const res = await fetch(endpoint, { next: { revalidate: 120 } });
+    const query = new URLSearchParams({
+      term: q,
+      media: "music",
+      entity: "song",
+      country: "RU",
+      limit: "8",
+    });
+    const endpoint = ["https://apple.com", "search?" + query.toString()].join("/");
+    const res = await fetch(endpoint, { cache: "no-store" });
     if (!res.ok) {
       return NextResponse.json({ tracks: [] });
     }
