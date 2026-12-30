@@ -83,6 +83,7 @@ export function YouTubeFullPlayer({
   const hostRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<YtPlayerInstance | null>(null);
   const playingRef = useRef(false);
+  const wantPlayRef = useRef(true);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,8 +107,26 @@ export function YouTubeFullPlayer({
             e.target.playVideo();
           },
           onStateChange: (e) => {
-            playingRef.current = e.data === 1;
-            if (e.data === 0) onEnded();
+            if (e.data === 1) {
+              playingRef.current = true;
+              if ("mediaSession" in navigator) {
+                navigator.mediaSession.playbackState = "playing";
+              }
+            } else if (e.data === 2) {
+              playingRef.current = false;
+              if (document.hidden && wantPlayRef.current) {
+                window.setTimeout(() => {
+                  if (wantPlayRef.current) {
+                    instanceRef.current?.playVideo?.();
+                  }
+                }, 120);
+              } else if ("mediaSession" in navigator) {
+                navigator.mediaSession.playbackState = "paused";
+              }
+            } else if (e.data === 0) {
+              playingRef.current = false;
+              onEnded();
+            }
           },
           onError: () => onFallback(),
         },
@@ -138,8 +157,8 @@ export function YouTubeFullPlayer({
   useEffect(() => {
     const p = instanceRef.current;
     if (!command || !p) return;
-    if (command.type === "play") p.playVideo?.();
-    if (command.type === "pause") p.pauseVideo?.();
+    if (command.type === "play") { wantPlayRef.current = true; p.playVideo?.(); }
+    if (command.type === "pause") { wantPlayRef.current = false; p.pauseVideo?.(); }
     if (command.type === "seek" && typeof command.posMs === "number") {
       p.seekTo?.(command.posMs / 1000, true);
     }
