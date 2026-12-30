@@ -753,7 +753,7 @@ export default function HomePage() {
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
           <img
-            src={profile.avatarUrl || "/cmp-avatar.png"}
+            src="/cmp-avatar.png"
             alt="C.M.P Connor Morris audio"
             className="h-10 w-10 rounded-full border border-[#d4af6a]/70 object-cover"
           />
