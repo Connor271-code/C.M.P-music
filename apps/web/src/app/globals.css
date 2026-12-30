@@ -138,3 +138,65 @@ footer {
   transform-origin: left center;
   animation: cmpBarFill 9.5s linear forwards;
 }
+@keyframes cmpYtLogoPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.45) rotate(-18deg);
+  }
+  12% {
+    opacity: 1;
+    transform: scale(1.08) rotate(3deg);
+  }
+  18%,
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(0deg);
+  }
+}
+
+@keyframes cmpYtLetterIn {
+  0% {
+    opacity: 0;
+    transform: translateX(-18px) scale(0.86);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+    filter: blur(0);
+  }
+}
+
+@keyframes cmpYtSubtitleIn {
+  0%,
+  18% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  30%,
+  100% {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+}
+
+.cmp-yt-logo {
+  animation: cmpYtLogoPop 10s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  box-shadow: 0 0 28px rgba(247, 201, 72, 0.45);
+}
+
+.cmp-yt-letter {
+  display: inline-block;
+  opacity: 0;
+  background: linear-gradient(120deg, #fff8dc 0%, #f7c948 45%, #fff6d1 70%, #c98a1c 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgba(247, 201, 72, 0.32));
+  animation: cmpYtLetterIn 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.cmp-yt-subtitle {
+  opacity: 0;
+  animation: cmpYtSubtitleIn 10s ease-out forwards;
+}
