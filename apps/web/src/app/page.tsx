@@ -34,6 +34,28 @@ interface SyncSnapshot {
   updatedAt: number;
 }
 
+interface ProfileData {
+  name: string;
+  bio: string;
+  tgChannel: string;
+  bannerUrl: string;
+  followedArtists: string[];
+}
+
+interface FriendItem {
+  id: string;
+  name: string;
+  favoriteArtist: string;
+}
+
+const DEFAULT_PROFILE: ProfileData = {
+  name: "Профиль",
+  bio: "сделано с душой для своих",
+  tgChannel: "",
+  bannerUrl: "",
+  followedArtists: [],
+};
+
 function makeTrackKey(title: string, artist: string) {
   return `${artist.trim()}::${title.trim()}`.toLowerCase();
 }
@@ -53,6 +75,13 @@ function getDeviceIdentity(): { id: string; label: string } {
   const id = `${isMobile ? "mob" : "pc"}-${crypto.randomUUID().slice(0, 8)}`;
   window.localStorage.setItem("cmp_device_id", id);
   return { id, label };
+}
+
+function normalizeTgHref(raw: string): string {
+  const trimmed = raw.trim();
+  if (!trimmed) return "";
+  if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+  return "https://t.me" + trimmed.replace(/^@/, "");
 }
 
 function readAudioDurationMs(url: string): Promise<number> {
@@ -153,6 +182,7 @@ export default function HomePage() {
   const lastPushRef = useRef<number>(0);
   const pendingResumeRef = useRef<SyncSnapshot | null>(null);
 
+  const [view, setView] = useState<"home" | "player">("home");
   const [tracks, setTracks] = useState<Track[]>([]);
   const [activeTrackId, setActiveTrackId] = useState<string>("");
   const [isPlaying, setIsPlaying] = useState(false);
@@ -167,6 +197,14 @@ export default function HomePage() {
   const [searchStatus, setSearchStatus] = useState("");
   const [remoteSync, setRemoteSync] = useState<SyncSnapshot | null>(null);
   const [syncNotice, setSyncNotice] = useState("");
+
+  const [profile, setProfile] = useState<ProfileData>(DEFAULT_PROFILE);
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [friends, setFriends] = useState<FriendItem[]>([]);
+  const [addingFriend, setAddingFriend] = useState(false);
+  const [friendName, setFriendName] = useState("");
+  const [friendArtist, setFriendArtist] = useState("");
+  const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
 
   const currentTrack = useMemo(
     () => tracks.find((t) => t.id === activeTrackId) ?? tracks[0] ?? null,
@@ -188,6 +226,65 @@ export default function HomePage() {
     () => findActiveLyricIndex(lyrics, positionMs),
     [lyrics, positionMs],
   );
+
+  const totalPlays = useMemo(
+    () => Object.values(playCounts).reduce((acc, n) => acc + n, 0),
+    [playCounts],
+  );
+
+  const favoriteTrack = useMemo(() => {
+    let best: Track | null = null;
+    let bestCount = -1;
+    for (const track of tracks) {
+      const count = playCounts[makeTrackKey(track.title, track.artist)] ?? 0;
+      if (count > bestCount) {
+        best = track;
+        bestCount = count;
+      }
+    }
+    return best;
+  }, [tracks, playCounts]);
+
+  const favoriteArtist = useMemo(() => {
+    const byArtist = new Map<string, number>();
+    for (const track of tracks) {
+      const weight = (playCounts[makeTrackKey(track.title, track.artist)] ?? 0) + 1;
+      byArtist.set(track.artist, (byArtist.get(track.artist) ?? 0) + weight);
+    }
+    let best = "";
+    let bestScore = 0;
+    for (const [artist, score] of byArtist) {
+      if (score > bestScore) {
+        best = artist;
+        bestScore = score;
+      }
+    }
+    return best;
+  }, [tracks, playCounts]);
+
+  const listenAgainTracks = useMemo(() => {
+    return [...filteredTracks].sort((a, b) => {
+      const ca = playCounts[makeTrackKey(a.title, a.artist)] ?? 0;
+      const cb = playCounts[makeTrackKey(b.title, b.artist)] ?? 0;
+      return cb - ca;
+    });
+  }, [filteredTracks, playCounts]);
+
+  const followedTracks = useMemo(() => {
+    const set = new Set(profile.followedArtists.map((a) => a.toLowerCase()));
+    if (set.size === 0) return filteredTracks;
+    const matched = filteredTracks.filter((t) => set.has(t.artist.toLowerCase()));
+    return matched.length > 0 ? matched : filteredTracks;
+  }, [filteredTracks, profile.followedArtists]);
+
+  const friendArtistTracks = useMemo(() => {
+    const set = new Set(
+      friends.map((f) => f.favoriteArtist.trim().toLowerCase()).filter(Boolean),
+    );
+    if (set.size === 0) return filteredTracks;
+    const matched = filteredTracks.filter((t) => set.has(t.artist.toLowerCase()));
+    return matched.length > 0 ? matched : filteredTracks;
+  }, [filteredTracks, friends]);
 
   function pushSync(track: Track, posMs: number, force = false) {
     const now = Date.now();
@@ -214,6 +311,17 @@ export default function HomePage() {
 
   useEffect(() => {
     deviceRef.current = getDeviceIdentity();
+    try {
+      const rawProfile = window.localStorage.getItem("cmp_profile_v1");
+      if (rawProfile) setProfile({ ...DEFAULT_PROFILE, ...JSON.parse(rawProfile) });
+      const rawFriends = window.localStorage.getItem("cmp_friends_v1");
+      if (rawFriends) setFriends(JSON.parse(rawFriends));
+      const rawPlays = window.localStorage.getItem("cmp_plays_v1");
+      if (rawPlays) setPlayCounts(JSON.parse(rawPlays));
+    } catch {
+      // оставляем значения по умолчанию
+    }
+
     const engine = createWebAudioEngine();
     engine.setVolume(volume);
     engineRef.current = engine;
@@ -237,7 +345,7 @@ export default function HomePage() {
       }
     };
 
-        void fetchCloudTracks().then((cloudTracks) => {
+    void fetchCloudTracks().then((cloudTracks) => {
       if (cloudTracks.length > 0) {
         setTracks((prev) => {
           const existing = new Set(prev.map((t) => makeTrackKey(t.title, t.artist)));
@@ -263,16 +371,70 @@ export default function HomePage() {
     }
   }, [currentTrack, isPlaying, positionMs]);
 
-  async function selectTrack(track: Track, startAtMs = 0) {
+  function updateProfile(next: ProfileData) {
+    setProfile(next);
+    window.localStorage.setItem("cmp_profile_v1", JSON.stringify(next));
+  }
+
+  function toggleFollowArtist(artist: string) {
+    if (!artist || artist === "Локальный трек") return;
+    const exists = profile.followedArtists.some(
+      (a) => a.toLowerCase() === artist.toLowerCase(),
+    );
+    const nextList = exists
+      ? profile.followedArtists.filter((a) => a.toLowerCase() !== artist.toLowerCase())
+      : [...profile.followedArtists, artist];
+    updateProfile({ ...profile, followedArtists: nextList });
+  }
+
+  function handleBannerUpload(file: File | null) {
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        updateProfile({ ...profile, bannerUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleAddFriend() {
+    const cleanName = friendName.trim();
+    if (!cleanName) return;
+    const next: FriendItem[] = [
+      ...friends,
+      {
+        id: crypto.randomUUID(),
+        name: cleanName,
+        favoriteArtist: friendArtist.trim(),
+      },
+    ];
+    setFriends(next);
+    window.localStorage.setItem("cmp_friends_v1", JSON.stringify(next));
+    setFriendName("");
+    setFriendArtist("");
+    setAddingFriend(false);
+  }
+
+  async function selectTrack(track: Track, startAtMs = 0, openPlayer = false) {
     setActiveTrackId(track.id);
     setPositionMs(startAtMs);
     setEditingLyrics(false);
     setSearchStatus("");
+    if (openPlayer) setView("player");
+
     const parsed = parseLrc(track.lrcRaw ?? "");
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
+    const key = makeTrackKey(track.title, track.artist);
+    setPlayCounts((prev) => {
+      const next = { ...prev, [key]: (prev[key] ?? 0) + 1 };
+      window.localStorage.setItem("cmp_plays_v1", JSON.stringify(next));
+      return next;
+    });
+
     if (track.audioUrl && engineRef.current) {
-            const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
+      const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
       await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
       if (startAtMs > 0) {
         await engineRef.current.seek(startAtMs);
@@ -291,7 +453,7 @@ export default function HomePage() {
     );
     if (match) {
       setSyncNotice("");
-      await selectTrack(match, remoteSync.positionMs);
+      await selectTrack(match, remoteSync.positionMs, true);
       setRemoteSync(null);
     } else {
       pendingResumeRef.current = remoteSync;
@@ -431,12 +593,12 @@ export default function HomePage() {
       pendingResumeRef.current = null;
       setRemoteSync(null);
       setSyncNotice("");
-      await selectTrack(matchedAdded, pending.positionMs);
+      await selectTrack(matchedAdded, pending.positionMs, true);
       if (!matchedAdded.lrcRaw) await runLyricsLookup(matchedAdded);
       return;
     }
 
-    await selectTrack(added[0], 0);
+    await selectTrack(added[0], 0, false);
     if (!added[0].lrcRaw) {
       await runLyricsLookup(added[0]);
     }
@@ -482,10 +644,16 @@ export default function HomePage() {
   const durationMs = currentTrack?.durationMs ?? 0;
   const progressPct =
     durationMs > 0 ? Math.min(100, Math.max(0, (positionMs / durationMs) * 100)) : 0;
+  const isCurrentArtistFollowed = currentTrack
+    ? profile.followedArtists.some(
+        (a) => a.toLowerCase() === currentTrack.artist.toLowerCase(),
+      )
+    : false;
+  const tgHref = normalizeTgHref(profile.tgChannel);
 
   return (
     <div className="flex min-h-screen flex-col bg-[#050504] pb-24 text-[#f4eee2]">
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-4 border-b border-[#d4af6a]/15 bg-[#070605]/90 px-5 py-3 backdrop-blur-md">
+      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
           <img
             src="/cmp-avatar.png"
@@ -503,10 +671,29 @@ export default function HomePage() {
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           placeholder="Поиск треков и исполнителей"
-          className="hidden w-full max-w-md rounded-full border border-[#d4af6a]/20 bg-[#12100c] px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/70 outline-none focus:border-[#d4af6a]/60 sm:block"
+          className="hidden w-full max-w-md rounded-full border border-[#d4af6a]/20 bg-[#12100c] px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/70 outline-none focus:border-[#d4af6a]/60 md:block"
         />
 
-        <div className="flex shrink-0 items-center gap-2.5">
+        <div className="flex shrink-0 items-center gap-2">
+          <div className="flex rounded-full border border-[#d4af6a]/30 bg-[#12100c] p-0.5 text-xs">
+            <button
+              onClick={() => setView("home")}
+              className={`rounded-full px-3 py-1 font-medium transition ${
+                view === "home" ? "bg-[#d4af6a] text-[#0a0907]" : "text-[#9e8e70] hover:text-[#f4eee2]"
+              }`}
+            >
+              Главная
+            </button>
+            <button
+              onClick={() => setView("player")}
+              className={`rounded-full px-3 py-1 font-medium transition ${
+                view === "player" ? "bg-[#d4af6a] text-[#0a0907]" : "text-[#9e8e70] hover:text-[#f4eee2]"
+              }`}
+            >
+              Текст
+            </button>
+          </div>
+
           <label className="cursor-pointer rounded-full border border-[#d4af6a]/35 bg-[#14110d] px-3.5 py-2 text-xs font-medium text-[#f4eee2] hover:border-[#fae8b8]">
             + MP3 / LRC
             <input
@@ -520,14 +707,13 @@ export default function HomePage() {
           <button
             onClick={handleExportCard}
             disabled={!currentTrack || selectedIndices.length === 0}
-            className="rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-4 py-2 text-xs font-bold text-[#0a0907] disabled:opacity-40"
+            className="hidden rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-4 py-2 text-xs font-bold text-[#0a0907] disabled:opacity-40 sm:inline-block"
           >
             Карточка ({selectedIndices.length}/4)
           </button>
         </div>
       </header>
 
-      {/* Баннер продолжения прослушивания с другого устройства */}
       {remoteSync && (
         <div className="mx-auto mt-3 w-full max-w-[1440px] px-4">
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d4af6a]/45 bg-[#19140c] px-4 py-2.5">
@@ -561,58 +747,383 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 gap-4 p-4 lg:grid-cols-[260px_1fr]">
-        <aside className="hidden flex-col rounded-2xl border border-[#d4af6a]/15 bg-[#0b0a08] p-3 lg:flex">
-          <div className="mb-3 px-2 pt-1 text-[11px] font-semibold uppercase tracking-widest text-[#9e8e70]">
-            Медиатека
-          </div>
-          {filteredTracks.length === 0 ? (
-            <p className="px-2 text-xs text-[#9e8e70]/75">
-              Пока пусто — нажми «+ MP3 / LRC» сверху.
-            </p>
-          ) : (
-            <div className="space-y-1 overflow-y-auto">
-              {filteredTracks.map((track) => {
-                const active = track.id === currentTrack?.id;
-                return (
-                  <button
-                    key={track.id}
-                    onClick={() => void selectTrack(track)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2.5 py-2 text-left transition ${
-                      active ? "bg-[#1b160e] text-[#fae8b8]" : "hover:bg-[#14110c]"
-                    }`}
-                  >
-                    {track.coverUrl ? (
-                      <img
-                        src={track.coverUrl}
-                        alt={track.title}
-                        className="h-10 w-10 shrink-0 rounded-md object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-[#16130e] text-xs text-[#d4af6a]">
-                        ♪
-                      </div>
-                    )}
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{track.title}</div>
-                      <div className="truncate text-xs text-[#9e8e70]">{track.artist}</div>
-                    </div>
-                  </button>
-                );
-              })}
+      <div className="mx-auto grid w-full max-w-[1440px] flex-1 lg:grid-cols-[290px_1fr]">
+        <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-[#080706] p-5 lg:border-r lg:border-b-0">
+          <div>
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-xl font-bold text-[#fae8b8]">{profile.name}</h2>
+              <button
+                onClick={() => setEditingProfile((v) => !v)}
+                className="rounded-full border border-[#d4af6a]/30 px-2.5 py-0.5 text-[11px] text-[#d4af6a] hover:border-[#fae8b8]"
+              >
+                {editingProfile ? "Готово" : "Изменить"}
+              </button>
             </div>
-          )}
+
+            <div className="overflow-hidden rounded-2xl border border-[#d4af6a]/35 bg-[#100d09]">
+              <div className="relative h-24 w-full bg-[linear-gradient(125deg,#2a2113,#110e09_60%,#21190e)]">
+                {profile.bannerUrl && (
+                  <img
+                    src={profile.bannerUrl}
+                    alt="Баннер профиля"
+                    className="h-full w-full object-cover"
+                  />
+                )}
+                <label className="absolute right-2 bottom-2 cursor-pointer rounded-full border border-[#d4af6a]/50 bg-[#090806]/80 px-2.5 py-1 text-[10px] text-[#fae8b8] backdrop-blur">
+                  Баннер
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => handleBannerUpload(e.target.files?.[0] ?? null)}
+                  />
+                </label>
+              </div>
+
+              <div className="relative px-3.5 pt-8 pb-3.5 text-xs">
+                <img
+                  src="/cmp-avatar.png"
+                  alt="Аватар"
+                  className="absolute -top-7 left-3.5 h-14 w-14 rounded-full border-2 border-[#080706] object-cover ring-1 ring-[#d4af6a]/70"
+                />
+
+                {editingProfile ? (
+                  <div className="space-y-2">
+                    <input
+                      value={profile.name}
+                      onChange={(e) => updateProfile({ ...profile, name: e.target.value })}
+                      placeholder="Никнейм"
+                      className="w-full rounded-lg border border-[#d4af6a]/25 bg-[#0a0907] px-2.5 py-1.5 text-xs text-[#f4eee2] outline-none"
+                    />
+                    <textarea
+                      value={profile.bio}
+                      onChange={(e) => updateProfile({ ...profile, bio: e.target.value })}
+                      rows={2}
+                      placeholder="Описание как в ТГ"
+                      className="w-full rounded-lg border border-[#d4af6a]/25 bg-[#0a0907] px-2.5 py-1.5 text-xs text-[#f4eee2] outline-none"
+                    />
+                    <input
+                      value={profile.tgChannel}
+                      onChange={(e) => updateProfile({ ...profile, tgChannel: e.target.value })}
+                      placeholder="Ссылка на ТГК (@channel или https://t.me...)"
+                      className="w-full rounded-lg border border-[#d4af6a]/25 bg-[#0a0907] px-2.5 py-1.5 text-xs text-[#f4eee2] outline-none"
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <div className="flex gap-3 text-[11px] text-[#9e8e70]">
+                      <span>
+                        <strong className="text-[#fae8b8]">{tracks.length}</strong> треков
+                      </span>
+                      <span>
+                        <strong className="text-[#fae8b8]">{totalPlays}</strong> просл.
+                      </span>
+                      <span>
+                        <strong className="text-[#fae8b8]">{profile.followedArtists.length}</strong>{" "}
+                        подп.
+                      </span>
+                    </div>
+
+                    <div className="space-y-1 border-t border-[#d4af6a]/15 pt-2 text-[11px]">
+                      <div className="truncate">
+                        <span className="text-[#9e8e70]">Любимый исполнитель: </span>
+                        <span className="text-[#f4eee2]">{favoriteArtist || "—"}</span>
+                      </div>
+                      <div className="truncate">
+                        <span className="text-[#9e8e70]">Любимая песня: </span>
+                        <span className="text-[#f4eee2]">{favoriteTrack?.title || "—"}</span>
+                      </div>
+                    </div>
+
+                    {profile.bio && (
+                      <p className="border-t border-[#d4af6a]/15 pt-2 text-[11px] leading-relaxed text-[#f4eee2]/85">
+                        {profile.bio}
+                      </p>
+                    )}
+
+                    {tgHref ? (
+                      <a
+                        href={tgHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-block rounded-full border border-[#d4af6a]/45 bg-[#19140c] px-3 py-1 text-[11px] font-medium text-[#fae8b8] hover:border-[#fae8b8]"
+                      >
+                        ТГК: {profile.tgChannel}
+                      </a>
+                    ) : (
+                      <button
+                        onClick={() => setEditingProfile(true)}
+                        className="text-[11px] text-[#9e8e70] underline decoration-[#d4af6a]/40 hover:text-[#fae8b8]"
+                      >
+                        + Добавить ссылку на ТГК
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex-1">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 className="text-lg font-bold text-[#fae8b8]">Друзья</h2>
+              <button
+                onClick={() => setAddingFriend((v) => !v)}
+                className="rounded-full border border-[#d4af6a]/30 px-2.5 py-0.5 text-[11px] text-[#d4af6a] hover:border-[#fae8b8]"
+              >
+                {addingFriend ? "✕" : "+ Друг"}
+              </button>
+            </div>
+
+            {addingFriend && (
+              <div className="mb-3 space-y-2 rounded-xl border border-[#d4af6a]/25 bg-[#100d09] p-3">
+                <input
+                  value={friendName}
+                  onChange={(e) => setFriendName(e.target.value)}
+                  placeholder="Имя друга"
+                  className="w-full rounded-lg border border-[#d4af6a]/25 bg-[#0a0907] px-2.5 py-1.5 text-xs text-[#f4eee2] outline-none"
+                />
+                <input
+                  value={friendArtist}
+                  onChange={(e) => setFriendArtist(e.target.value)}
+                  placeholder="Любимый исполнитель"
+                  className="w-full rounded-lg border border-[#d4af6a]/25 bg-[#0a0907] px-2.5 py-1.5 text-xs text-[#f4eee2] outline-none"
+                />
+                <button
+                  onClick={handleAddFriend}
+                  className="w-full rounded-full bg-[#d4af6a] py-1.5 text-xs font-bold text-[#0a0907]"
+                >
+                  Добавить
+                </button>
+              </div>
+            )}
+
+            {friends.length === 0 ? (
+              <p className="text-xs text-[#9e8e70]/75">
+                Добавь друзей и их любимых артистов — подтянем их треки в среднюю колонку.
+              </p>
+            ) : (
+              <div className="space-y-2">
+                {friends.map((friend) => (
+                  <div
+                    key={friend.id}
+                    className="flex items-center gap-2.5 rounded-xl border border-[#d4af6a]/15 bg-[#100d09] px-3 py-2"
+                  >
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#1d170e] text-xs font-bold text-[#fae8b8]">
+                      {friend.name.slice(0, 1).toUpperCase()}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-semibold text-[#f4eee2]">
+                        {friend.name}
+                      </div>
+                      <div className="truncate text-[11px] text-[#9e8e70]">
+                        {friend.favoriteArtist || "Слушает C.M.P"}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </aside>
 
-        {!currentTrack ? (
-          <main className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-[#d4af6a]/15 bg-[radial-gradient(circle_at_50%_40%,#221b11,#080706_68%)] p-10 text-center">
-            <div className="flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#d4af6a]/65">
-              <div className="h-7 w-7 rounded-full bg-[#fae8b8]" />
-            </div>
-            <h1 className="text-2xl font-bold text-[#fae8b8]">C.M.P Music</h1>
-            <p className="max-w-sm text-sm text-[#9e8e70]">
-              Закинь MP3-файл (и при желании .LRC) — обложка, текст и позиция между ПК и телефоном подхватятся автоматически.
-            </p>
+        {view === "home" ? (
+          <main className="flex flex-col bg-[radial-gradient(circle_at_35%_12%,#1b150c,#060605_60%)]">
+            <section className="border-b border-[#d4af6a]/20 p-5">
+              <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">
+                Послушать еще раз{" "}
+                <span className="text-xs font-normal text-[#9e8e70]">(как на YT Music)</span>
+              </h2>
+              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
+                {Array.from({ length: 5 }).map((_, idx) => {
+                  const track = listenAgainTracks[idx];
+                  if (!track) {
+                    return (
+                      <label
+                        key={`again-empty-${idx}`}
+                        className="flex aspect-square cursor-pointer flex-col items-center justify-center rounded-xl border border-[#d4af6a]/25 bg-[#100d09] p-3 text-center text-[11px] text-[#9e8e70]/60 hover:border-[#d4af6a]/55"
+                      >
+                        <span className="mb-1 text-base text-[#d4af6a]/55">+</span>
+                        <span>Добавить MP3</span>
+                        <input
+                          type="file"
+                          accept="audio/*,.lrc"
+                          multiple
+                          className="hidden"
+                          onChange={(e) => void handleLocalFiles(e.target.files)}
+                        />
+                      </label>
+                    );
+                  }
+                  return (
+                    <button
+                      key={track.id}
+                      onClick={() => void selectTrack(track, 0, true)}
+                      className="group flex flex-col text-left"
+                    >
+                      <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#d4af6a]/30 bg-[#12100c]">
+                        {track.coverUrl ? (
+                          <img
+                            src={track.coverUrl}
+                            alt={track.title}
+                            className="h-full w-full object-cover transition group-hover:scale-105"
+                          />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center bg-[radial-gradient(circle,#241d12,#0d0b08)] text-2xl text-[#d4af6a]">
+                            ♪
+                          </div>
+                        )}
+                      </div>
+                      <span className="mt-2 truncate text-xs font-semibold text-[#f4eee2]">
+                        {track.title}
+                      </span>
+                      <span className="truncate text-[11px] text-[#9e8e70]">{track.artist}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="grid flex-1 md:grid-cols-3">
+              <div className="border-b border-[#d4af6a]/20 p-5 md:border-r md:border-b-0">
+                <h3 className="mb-4 text-sm font-bold text-[#fae8b8]">
+                  Песни из подписок на исполнителей
+                </h3>
+                <div className="space-y-3">
+                  {Array.from({ length: 6 }).map((_, idx) => {
+                    const track = followedTracks[idx];
+                    if (!track) {
+                      return (
+                        <div key={`sub-slot-${idx}`} className="flex items-center gap-3">
+                          <div className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/25 bg-[#100d09]" />
+                          <div className="h-2.5 w-28 rounded bg-[#18140e]" />
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={`sub-${track.id}-${idx}`}
+                        onClick={() => void selectTrack(track, 0, true)}
+                        className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
+                      >
+                        {track.coverUrl ? (
+                          <img
+                            src={track.coverUrl}
+                            alt={track.title}
+                            className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#d4af6a]/30 bg-[#12100c] text-sm text-[#d4af6a]">
+                            ♪
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-[#f4eee2]">
+                            {track.title}
+                          </div>
+                          <div className="truncate text-[11px] text-[#9e8e70]">{track.artist}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-b border-[#d4af6a]/20 p-5 md:border-r md:border-b-0">
+                <h3 className="mb-4 text-sm font-bold text-[#fae8b8]">
+                  Песни исполнителей ваших друзей
+                </h3>
+                <div className="space-y-3.5">
+                  {Array.from({ length: 5 }).map((_, idx) => {
+                    const track = friendArtistTracks[idx];
+                    if (!track) {
+                      return (
+                        <div key={`fr-slot-${idx}`} className="flex items-center gap-3">
+                          <div className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/25 bg-[#100d09]" />
+                          <div className="h-2.5 w-28 rounded bg-[#18140e]" />
+                        </div>
+                      );
+                    }
+                    return (
+                      <button
+                        key={`fr-${track.id}-${idx}`}
+                        onClick={() => void selectTrack(track, 0, true)}
+                        className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
+                      >
+                        {track.coverUrl ? (
+                          <img
+                            src={track.coverUrl}
+                            alt={track.title}
+                            className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
+                          />
+                        ) : (
+                          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-[#d4af6a]/30 bg-[#12100c] text-sm text-[#d4af6a]">
+                            ♪
+                          </div>
+                        )}
+                        <div className="min-w-0">
+                          <div className="truncate text-xs font-semibold text-[#f4eee2]">
+                            {track.title}
+                          </div>
+                          <div className="truncate text-[11px] text-[#9e8e70]">{track.artist}</div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="p-5">
+                <h3 className="mb-4 text-sm font-bold text-[#fae8b8]">Рекомендуем</h3>
+                <div className="space-y-3">
+                  {Array.from({ length: 5 }).map((_, idx) => {
+                    const track = filteredTracks[idx];
+                    if (!track) {
+                      return (
+                        <div
+                          key={`rec-slot-${idx}`}
+                          className="h-14 w-full rounded-xl border border-[#d4af6a]/25 bg-[#100d09]"
+                        />
+                      );
+                    }
+                    return (
+                      <button
+                        key={`rec-${track.id}-${idx}`}
+                        onClick={() => void selectTrack(track, 0, true)}
+                        className="flex h-14 w-full items-center justify-between gap-3 rounded-xl border border-[#d4af6a]/30 bg-[#120f0a] px-3 text-left transition hover:border-[#fae8b8]"
+                      >
+                        <div className="flex min-w-0 items-center gap-3">
+                          {track.coverUrl ? (
+                            <img
+                              src={track.coverUrl}
+                              alt={track.title}
+                              className="h-9 w-9 shrink-0 rounded-md object-cover"
+                            />
+                          ) : (
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-[#1a150d] text-xs text-[#d4af6a]">
+                              ♪
+                            </div>
+                          )}
+                          <div className="min-w-0">
+                            <div className="truncate text-xs font-semibold text-[#f4eee2]">
+                              {track.title}
+                            </div>
+                            <div className="truncate text-[11px] text-[#9e8e70]">{track.artist}</div>
+                          </div>
+                        </div>
+                        <span className="shrink-0 text-[11px] text-[#9e8e70]">
+                          {formatTime(track.durationMs)}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </section>
+          </main>
+        ) : !currentTrack ? (
+          <main className="flex flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_40%,#221b11,#080706_68%)] p-10 text-center">
+            <h1 className="text-2xl font-bold text-[#fae8b8]">Трек ещё не выбран</h1>
             <label className="cursor-pointer rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-6 py-2.5 text-xs font-bold text-[#0a0907]">
               Выбрать MP3
               <input
@@ -625,9 +1136,9 @@ export default function HomePage() {
             </label>
           </main>
         ) : (
-          <main className="grid gap-6 rounded-2xl border border-[#d4af6a]/15 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,400px)_1fr] md:p-8">
+          <main className="grid gap-6 bg-[radial-gradient(circle_at_24%_38%,#221b11,#080706_68%)] p-6 md:grid-cols-[minmax(260px,380px)_1fr] md:p-8">
             <div className="flex flex-col items-center justify-center gap-5">
-              <div className="aspect-square w-full max-w-[360px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
+              <div className="aspect-square w-full max-w-[340px] overflow-hidden rounded-2xl border border-[#d4af6a]/30 bg-[#12100c] shadow-[0_24px_70px_rgba(0,0,0,0.75)]">
                 {currentTrack.coverUrl ? (
                   <img
                     src={currentTrack.coverUrl}
@@ -644,9 +1155,15 @@ export default function HomePage() {
                 )}
               </div>
 
-              <div className="w-full max-w-[360px] text-center">
+              <div className="w-full max-w-[340px] text-center">
                 <h1 className="truncate text-2xl font-bold text-[#f4eee2]">{currentTrack.title}</h1>
                 <p className="mt-1 truncate text-sm text-[#9e8e70]">{currentTrack.artist}</p>
+                <button
+                  onClick={() => toggleFollowArtist(currentTrack.artist)}
+                  className="mt-3 rounded-full border border-[#d4af6a]/40 bg-[#14110d] px-4 py-1 text-xs text-[#fae8b8] hover:border-[#fae8b8]"
+                >
+                  {isCurrentArtistFollowed ? "В подписках ✓" : "+ Подписаться"}
+                </button>
               </div>
             </div>
 
@@ -701,7 +1218,7 @@ export default function HomePage() {
                     return (
                       <button
                         key={track.id}
-                        onClick={() => void selectTrack(track)}
+                        onClick={() => void selectTrack(track, 0, true)}
                         className={`flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition ${
                           active ? "bg-[#1c160e] text-[#fae8b8]" : "hover:bg-[#14110c]"
                         }`}
