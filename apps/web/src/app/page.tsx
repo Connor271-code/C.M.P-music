@@ -329,6 +329,7 @@ export default function HomePage() {
   const [catalogArtists, setCatalogArtists] = useState<
     Array<{ id: number; name: string; genre: string; coverUrl: string }>
   >([]);
+  const [catalogSongs, setCatalogSongs] = useState<Track[]>([]);
   const [catalogLoading, setCatalogLoading] = useState(false);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [rightTab, setRightTab] = useState<"lyrics" | "queue" | "similar" | "comments">("lyrics");
@@ -691,10 +692,51 @@ export default function HomePage() {
     return [];
   }
 
+  async function searchSongsClient(queryText: string, signal: AbortSignal): Promise<Track[]> {
+    const itunesBase = "https://" + "itunes." + "apple.com" + "/search";
+    const params = new URLSearchParams({
+      term: queryText,
+      media: "music",
+      entity: "song",
+      country: "RU",
+      limit: "6",
+    });
+    try {
+      const res = await fetch(itunesBase + "?" + params.toString(), { signal });
+      if (!res.ok) return [];
+      const data = (await res.json()) as {
+        results?: Array<{
+          trackId?: number;
+          trackName?: string;
+          artistName?: string;
+          collectionName?: string;
+          trackTimeMillis?: number;
+          previewUrl?: string;
+          artworkUrl100?: string;
+        }>;
+      };
+      return (data.results ?? [])
+        .filter((item) => item.trackName && item.artistName && item.previewUrl)
+        .map((item) => ({
+          id: "srch-" + String(item.trackId ?? Math.random()),
+          title: item.trackName!.trim(),
+          artist: item.artistName!.trim(),
+          album: (item.collectionName ?? "").trim(),
+          durationMs: item.trackTimeMillis ?? 30_000,
+          audioUrl: item.previewUrl!,
+          coverUrl: (item.artworkUrl100 ?? "").replace("100x100bb", "600x600bb"),
+        }));
+    } catch (err) {
+      if ((err as { name?: string })?.name === "AbortError") throw err;
+      return [];
+    }
+  }
+
   useEffect(() => {
     const q = searchQuery.trim();
     if (q.length < 2) {
       setCatalogArtists([]);
+      setCatalogSongs([]);
       setCatalogLoading(false);
       return;
     }
@@ -703,8 +745,12 @@ export default function HomePage() {
     const timer = window.setTimeout(async () => {
       setCatalogLoading(true);
       try {
-        const found = await searchArtistsClient(q, controller.signal);
-        setCatalogArtists(found);
+        const [artists, songs] = await Promise.all([
+          searchArtistsClient(q, controller.signal),
+          searchSongsClient(q, controller.signal),
+        ]);
+        setCatalogArtists(artists.slice(0, 4));
+        setCatalogSongs(songs);
       } catch {
         // отменённый запрос
       } finally {
@@ -1703,58 +1749,107 @@ export default function HomePage() {
               setSearchQuery(e.target.value);
               setShowSuggestions(true);
             }}
-            placeholder="Поиск исполнителя"
+            placeholder="Поиск треков и исполнителей"
             className="w-full rounded-full border border-[#d4af6a]/30 bg-[#12100c]/90 px-4 py-2 text-xs text-[#f4eee2] placeholder-[#9e8e70]/75 outline-none focus:border-[#fae8b8]"
           />
 
           {showSuggestions && searchQuery.trim().length >= 2 && (
-            <div className="absolute top-11 right-0 left-0 z-50 max-h-96 overflow-y-auto rounded-2xl border border-[#d4af6a]/45 bg-[#0d0a05]/95 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
+            <div className="absolute top-11 right-0 left-0 z-50 max-h-[430px] overflow-y-auto rounded-2xl border border-[#d4af6a]/45 bg-[#0d0a05]/95 p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] backdrop-blur-xl">
               {catalogLoading ? (
                 <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
-                  Ищу исполнителя...
+                  Ищу треки и исполнителей...
                 </div>
-              ) : catalogArtists.length === 0 ? (
+              ) : catalogArtists.length === 0 && catalogSongs.length === 0 ? (
                 <div className="px-3 py-4 text-center text-xs text-[#9e8e70]">
-                  Исполнитель не найден — попробуй другое имя
+                  Ничего не найдено — попробуй другой запрос
                 </div>
               ) : (
-                <div className="space-y-1">
-                  {catalogArtists.map((artist) => (
-                    <button
-                      key={artist.id}
-                      type="button"
-                      onMouseDown={(e) => {
-                        e.preventDefault();
-                        void pickCatalogArtist(artist);
-                      }}
-                      className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
-                    >
-                      <div className="flex min-w-0 items-center gap-3">
-                        {artist.coverUrl ? (
-                          <img
-                            src={artist.coverUrl}
-                            alt={artist.name}
-                            className="h-10 w-10 shrink-0 rounded-full border border-[#d4af6a]/45 object-cover"
-                          />
-                        ) : (
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#1a140a] text-xs font-bold text-[#fae8b8]">
-                            {artist.name.slice(0, 1).toUpperCase()}
-                          </div>
-                        )}
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-[#fff6dc]">
-                            {artist.name}
-                          </div>
-                          <div className="truncate text-[11px] text-[#9e8e70]">
-                            {artist.genre}
-                          </div>
-                        </div>
+                <div className="space-y-2">
+                  {catalogArtists.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#d4af6a]">
+                        Исполнители
                       </div>
-                      <span className="shrink-0 rounded-full border border-[#d4af6a]/35 px-2.5 py-0.5 text-[10px] text-[#fae8b8]">
-                        Профиль
-                      </span>
-                    </button>
-                  ))}
+                      {catalogArtists.map((artist) => (
+                        <button
+                          key={artist.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            void pickCatalogArtist(artist);
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            {artist.coverUrl ? (
+                              <img
+                                src={artist.coverUrl}
+                                alt={artist.name}
+                                className="h-9 w-9 shrink-0 rounded-full border border-[#d4af6a]/45 object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#1a140a] text-xs font-bold text-[#fae8b8]">
+                                {artist.name.slice(0, 1).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#fff6dc]">
+                                {artist.name}
+                              </div>
+                              <div className="truncate text-[11px] text-[#9e8e70]">
+                                {artist.genre}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full border border-[#d4af6a]/35 px-2.5 py-0.5 text-[10px] text-[#fae8b8]">
+                            Профиль
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {catalogSongs.length > 0 && (
+                    <div className="space-y-1">
+                      <div className="px-2.5 pt-1 text-[10px] font-bold uppercase tracking-wider text-[#d4af6a]">
+                        Треки
+                      </div>
+                      {catalogSongs.map((song) => (
+                        <button
+                          key={song.id}
+                          type="button"
+                          onMouseDown={(e) => {
+                            e.preventDefault();
+                            setShowSuggestions(false);
+                            setSearchQuery("");
+                            setCatalogArtists([]);
+                            setCatalogSongs([]);
+                            void playArtistSong(song);
+                          }}
+                          className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
+                        >
+                          <div className="flex min-w-0 items-center gap-3">
+                            <img
+                              src={song.coverUrl}
+                              alt={song.title}
+                              className="h-9 w-9 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-xs font-semibold text-[#fff6dc]">
+                                {song.title}
+                              </div>
+                              <div className="truncate text-[11px] text-[#9e8e70]">
+                                {song.artist}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="shrink-0 text-[10px] tabular-nums text-[#9e8e70]">
+                            {formatTime(song.durationMs)}
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
