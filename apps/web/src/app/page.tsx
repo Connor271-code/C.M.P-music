@@ -671,18 +671,7 @@ export default function HomePage() {
         return [...fresh, ...prev];
       });
 
-      const firstEmbed = await resolveFullYouTubeEmbed(songs[0].artist, songs[0].title);
-      const firstFull: Track = firstEmbed.includes("/embed/")
-        ? { ...songs[0], album: songs[0].audioUrl, audioUrl: "embed:" + firstEmbed }
-        : songs[0];
-      setTracks((prev) =>
-        prev.map((t) =>
-          makeTrackKey(t.title, t.artist) === makeTrackKey(songs[0].title, songs[0].artist)
-            ? firstFull
-            : t,
-        ),
-      );
-      await selectTrack(firstFull, 0, true);
+      await selectTrack(songs[0], 0, true);
 
       const foundLrc = await fetchLyricsFromLrcLib(
         songs[0].title,
