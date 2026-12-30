@@ -11,6 +11,7 @@ import {
 import { createWebAudioEngine } from "@cmp-music/player-core/src/webEngine";
 import { downloadLyricsCard } from "../lib/exportCard";
 import { AuthBar } from "../components/AuthBar";
+import { SplashScreen } from "../components/SplashScreen";
 import { loadYtApiWithTimeout, YouTubeFullPlayer } from "../components/YouTubeFullPlayer";
 import {
   fetchCloudProfile,
@@ -1536,6 +1537,7 @@ export default function HomePage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-transparent pb-24 text-[#f4eee2]">
+      <SplashScreen />
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
           <img
