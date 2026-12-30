@@ -4,6 +4,7 @@ import type { Innertube } from "youtubei.js";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 export const maxDuration = 60;
+export const preferredRegion = "fra1";
 
 const INVIDIOUS = [
   "https://yt.chocolatemoo53.com",
@@ -223,10 +224,50 @@ export async function GET(req: Request) {
   const videoId = searchParams.get("v") ?? "x1ZtIVuHph0";
   const parts = (searchParams.get("parts") ?? "clients,inv,piped,cobalt").split(",");
   const out: Record<string, unknown> = {
-    region: req.headers.get("x-vercel-id") ?? "",
+    region: `${process.env.VERCEL_REGION ?? ""} | ${req.headers.get("x-vercel-id") ?? ""}`,
     videoId,
     startedAt: new Date().toISOString(),
   };
+
+  if (parts.includes("web")) {
+    try {
+      const res = await fetch(`https://www.youtube.com/watch?v=${videoId}&hl=en`, {
+        headers: {
+          "User-Agent":
+            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+          "Accept-Language": "en-US,en;q=0.9",
+        },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      });
+      const html = await res.text();
+      const m = html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\});/);
+      let status = "no_player_response";
+      let reason = "";
+      let formats = 0;
+      if (m) {
+        try {
+          const pr = JSON.parse(m[1]) as {
+            playabilityStatus?: { status?: string; reason?: string };
+            streamingData?: { adaptiveFormats?: Array<{ itag?: number; mimeType?: string; url?: string }> };
+          };
+          status = pr.playabilityStatus?.status ?? "none";
+          reason = (pr.playabilityStatus?.reason ?? "").slice(0, 80);
+          const af = pr.streamingData?.adaptiveFormats ?? [];
+          formats = af.filter((f) => (f.mimeType ?? "").startsWith("audio/")).length;
+          out.webAudio = af
+            .filter((f) => (f.mimeType ?? "").startsWith("audio/"))
+            .map((f) => ({ itag: f.itag, mime: f.mimeType, hasUrl: Boolean(f.url) }))
+            .slice(0, 6);
+        } catch (e) {
+          status = `parse_err:${String(e).slice(0, 40)}`;
+        }
+      }
+      out.web = { http: res.status, status, reason, audioFormats: formats, htmlLen: html.length };
+    } catch (e) {
+      out.web = { error: String(e instanceof Error ? e.message : e).slice(0, 80) };
+    }
+  }
 
   if (parts.includes("clients")) {
     const { Innertube } = await import("youtubei.js");
