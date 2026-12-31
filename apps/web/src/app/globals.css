@@ -410,28 +410,7 @@ body {
 
 
 
-/* CMP-SPLASH-MOTION-START */
-img[src*="splash-hero"] {
-  will-change: transform, filter;
-  transform-origin: 50% 42%;
-  animation: cmpSplashKenBurns 7.5s ease-in-out infinite alternate !important;
-}
 
-@keyframes cmpSplashKenBurns {
-  0% {
-    transform: scale(1.02) translate3d(0%, 0%, 0);
-    filter: brightness(0.96) contrast(1.03);
-  }
-  50% {
-    transform: scale(1.08) translate3d(-1.4%, -1%, 0);
-    filter: brightness(1.05) contrast(1.06);
-  }
-  100% {
-    transform: scale(1.12) translate3d(1.2%, -1.6%, 0);
-    filter: brightness(1.02) contrast(1.05);
-  }
-}
-/* CMP-SPLASH-MOTION-END */
 
 /* CMP-LIQUID-GOLD-START */
 html {
@@ -536,3 +515,29 @@ body > * {
   }
 }
 /* CMP-LIQUID-GOLD-END */
+
+/* CMP-SPLASH-MOTION-START */
+img[src*="splash-hero"] {
+  will-change: transform, opacity;
+  transform-origin: 50% 45%;
+  animation: cmpSplashRevealBreath 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+}
+
+@keyframes cmpSplashRevealBreath {
+  0% {
+    opacity: 0.72;
+    transform: scale(1.07);
+    filter: saturate(0.92) contrast(1.04);
+  }
+  45% {
+    opacity: 1;
+    transform: scale(1.015);
+    filter: saturate(1.06) contrast(1.05);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.0);
+    filter: saturate(1.04) contrast(1.04);
+  }
+}
+/* CMP-SPLASH-MOTION-END */
