@@ -97,42 +97,14 @@ function normalizeTgHref(raw: string): string {
   return "https://t.me" + trimmed.replace(/^@/, "");
 }
 
-function streamUrlFromVideoId(videoId: string): string {
-  return "/api/stream?id=" + encodeURIComponent(videoId);
-}
-
-async function resolveFullTrackAudio(
+async function resolveFullYouTubeEmbed(
   artist: string,
   title: string,
   durationMs = 0,
-  options?: { skipSoundCloud?: boolean },
 ): Promise<string> {
   const q = [artist, title].filter(Boolean).join(" ").trim();
   const host = "www." + "youtube.com";
-
-  // 1) SoundCloud через наш сервер: полные треки, работает без VPN
-  if (!options?.skipSoundCloud) {
-    try {
-      const scParams = new URLSearchParams({ q });
-      if (artist) scParams.set("artist", artist);
-      if (title) scParams.set("title", title);
-      if (durationMs > 30_000) {
-        scParams.set("durationSec", String(Math.round(durationMs / 1000)));
-      }
-      const scRes = await fetch("/api/sc/resolve?" + scParams.toString(), { cache: "no-store" });
-      if (scRes.ok) {
-        const scData = (await scRes.json()) as { found?: boolean; streamUrl?: string | null };
-        if (scData.found && scData.streamUrl) return scData.streamUrl;
-      }
-    } catch {
-      // пробуем YouTube ниже
-    }
-  }
-
-  // 2) YouTube через наш сервер (если resolve ещё не заблокирован bot-check'ом)
   const params = new URLSearchParams({ q });
-  if (artist) params.set("artist", artist);
-  if (title) params.set("title", title);
   if (durationMs > 30_000) {
     params.set("durationSec", String(Math.round(durationMs / 1000)));
   }
@@ -141,16 +113,14 @@ async function resolveFullTrackAudio(
     if (res.ok) {
       const data = (await res.json()) as { videoId?: string | null };
       if (data.videoId) {
-        return streamUrlFromVideoId(data.videoId);
+        return "https://" + host + "/embed/" + data.videoId + "?autoplay=1#cmp_audio_v4";
       }
     }
   } catch {
     // запасной вариант ниже
   }
-
-  // 3) Последний шанс: обычный YouTube-плеер (сработает там, где YouTube доступен напрямую)
   return (
-    "embed:https://" +
+    "https://" +
     host +
     "/embed?listType=search&autoplay=1&list=" +
     encodeURIComponent(q + " Topic audio")
@@ -167,30 +137,6 @@ function extractYtVideoId(audioUrl: string): string | null {
   const raw = audioUrl.slice(6);
   const m = raw.match(/\/embed\/([a-zA-Z0-9_-]{11})/);
   return m ? m[1] : null;
-}
-
-/** Достаёт id ролика и из старой embed-ссылки, и из нового /api/stream?id=... */
-function getYouTubeVideoId(audioUrl: string): string | null {
-  if (!audioUrl) return null;
-  const fromEmbed = extractYtVideoId(audioUrl);
-  if (fromEmbed) return fromEmbed;
-  const m = audioUrl.match(/\/api\/stream\?id=([a-zA-Z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
-
-/** Старые ссылки на YouTube-поток: их нужно перерезолвить (SoundCloud/YouTube/embed) */
-function isLegacyYoutubeAudio(audioUrl: string | undefined): boolean {
-  if (!audioUrl) return false;
-  return audioUrl.startsWith("embed:") || /\/api\/stream\?id=/.test(audioUrl);
-}
-
-/** Старые сохранённые треки с embed-ссылками переводим на серверный аудиопоток */
-function upgradeLegacyTrackAudio(track: Track): Track {
-  if (track.audioUrl && track.audioUrl.startsWith("embed:")) {
-    const vid = extractYtVideoId(track.audioUrl);
-    if (vid) return { ...track, audioUrl: streamUrlFromVideoId(vid) };
-  }
-  return track;
 }
 
 function parseExternalMusicUrl(raw: string): {
@@ -550,9 +496,9 @@ export default function HomePage() {
     try {
       const rawTracks = window.localStorage.getItem("cmp_tracks_v1");
       if (rawTracks) {
-        const parsedTracks = (JSON.parse(rawTracks) as Track[])
-          .filter((t) => t && t.title && t.audioUrl && !t.audioUrl.startsWith("blob:"))
-          .map(upgradeLegacyTrackAudio);
+        const parsedTracks = (JSON.parse(rawTracks) as Track[]).filter(
+          (t) => t && t.title && t.audioUrl && !t.audioUrl.startsWith("blob:"),
+        );
         if (parsedTracks.length > 0) {
           setTracks(parsedTracks);
         }
@@ -585,9 +531,9 @@ export default function HomePage() {
       if (rawFriends) setFriends(JSON.parse(rawFriends));
       const rawRecent = window.localStorage.getItem("cmp_recent_v1");
       if (rawRecent) {
-        const parsedRecent = (JSON.parse(rawRecent) as Track[])
-          .filter((t) => t && t.title && (!t.audioUrl || !t.audioUrl.startsWith("blob:")))
-          .map(upgradeLegacyTrackAudio);
+        const parsedRecent = (JSON.parse(rawRecent) as Track[]).filter(
+          (t) => t && t.title && (!t.audioUrl || !t.audioUrl.startsWith("blob:")),
+        );
         if (parsedRecent.length > 0) setRecentTracks(parsedRecent);
       }
       const rawPlays = window.localStorage.getItem("cmp_plays_v1");
@@ -602,10 +548,6 @@ export default function HomePage() {
 
     const offTime = engine.onTimeUpdate((ms) => setPositionMs(ms));
     const offEnd = engine.onEnded(() => nextTrackRef.current());
-    const offError = engine.onError?.(() => {
-      // поток оборвался/не загрузился: снимаем «играет», чтобы UI не врал
-      setIsPlaying(false);
-    });
 
     const poll = async () => {
       try {
@@ -650,8 +592,7 @@ export default function HomePage() {
       }
     });
 
-    void fetchCloudTracks().then((rawCloudTracks) => {
-      const cloudTracks = rawCloudTracks.map(upgradeLegacyTrackAudio);
+    void fetchCloudTracks().then((cloudTracks) => {
       if (cloudTracks.length > 0) {
         setTracks((prev) => {
           const existing = new Set(prev.map((t) => makeTrackKey(t.title, t.artist)));
@@ -678,7 +619,6 @@ export default function HomePage() {
     return () => {
       offTime();
       offEnd();
-      offError?.();
       window.clearInterval(timer);
     };
   }, []);
@@ -845,23 +785,23 @@ export default function HomePage() {
     });
     setActiveTrackId(song.id);
 
-    // Резолвим всё, что не является готовым потоком: превью iTunes, старые embed-ссылки
-    // и ссылки /api/stream (могли остаться с прошлой версии или из облачной библиотеки).
     const needFullResolve =
-      !song.audioUrl || isLegacyYoutubeAudio(song.audioUrl) || isDemoPreviewUrl(song.audioUrl);
+      !song.audioUrl ||
+      (song.audioUrl.startsWith("embed:") && !song.audioUrl.includes("#cmp_audio_v4")) ||
+      (!song.audioUrl.startsWith("embed:") && isDemoPreviewUrl(song.audioUrl));
 
-    const [foundLrc, fullAudioUrl] = await Promise.all([
+    const [foundLrc, embed] = await Promise.all([
       song.lrcRaw
         ? Promise.resolve(song.lrcRaw)
         : fetchLyricsFromLrcLib(song.title, song.artist, song.durationMs, song.album),
       needFullResolve
-        ? resolveFullTrackAudio(song.artist, song.title, song.durationMs)
+        ? resolveFullYouTubeEmbed(song.artist, song.title, song.durationMs)
         : Promise.resolve(""),
     ]);
 
     const resolvedTrack: Track = {
       ...song,
-      audioUrl: fullAudioUrl || song.audioUrl,
+      audioUrl: embed ? "embed:" + embed : song.audioUrl,
       lrcRaw: foundLrc || song.lrcRaw || "",
     };
 
@@ -887,46 +827,15 @@ export default function HomePage() {
     setSelectedIndices(parsed.slice(0, 4).map((_, i) => i));
 
     if (saved.audioUrl.startsWith("embed:")) {
-      setSearchStatus("Трек не нашёлся на сервере — открываю YouTube-плеер (нужен доступ к YouTube)");
       setIsPlaying(true);
       setYtCmd({ seq: Date.now(), type: "play" });
       pushSync(saved, 0, true);
     } else if (saved.audioUrl && !isDemoPreviewUrl(saved.audioUrl) && engineRef.current) {
       const playableUrl = await resolveCachedAudioUrl(saved.audioUrl);
-      try {
-        await engineRef.current.load({ ...saved, audioUrl: playableUrl }, true);
-        setIsPlaying(true);
-        setSearchStatus("");
-        pushSync(saved, 0, true);
-      } catch {
-        setIsPlaying(false);
-        setSearchStatus("Не удалось запустить трек. Попробуй ещё раз или выбери другой.");
-      }
+      await engineRef.current.load({ ...saved, audioUrl: playableUrl }, true);
+      setIsPlaying(true);
+      pushSync(saved, 0, true);
     }
-  }
-
-  /** Старые YouTube-ссылки перерезолвим в актуальный поток и обновим трек в библиотеке */
-  async function resolveLegacyTrack(track: Track): Promise<Track> {
-    if (!isLegacyYoutubeAudio(track.audioUrl)) return track;
-    const resolvedUrl = await resolveFullTrackAudio(track.artist, track.title, track.durationMs);
-    if (!resolvedUrl || resolvedUrl === track.audioUrl) return track;
-    const updated: Track = { ...track, audioUrl: resolvedUrl };
-    setTracks((prev) =>
-      prev.map((t) => (t.id === track.id ? { ...t, audioUrl: resolvedUrl } : t)),
-    );
-    setRecentTracks((prev) => {
-      const next = prev.map((t) => (t.id === track.id ? { ...t, audioUrl: resolvedUrl } : t));
-      try {
-        window.localStorage.setItem("cmp_recent_v1", JSON.stringify(next));
-      } catch {
-        // пропускаем при переполнении хранилища
-      }
-      return next;
-    });
-    if (!resolvedUrl.startsWith("embed:")) {
-      void saveCatalogTrackToCloud(updated, updated.lrcRaw ?? "");
-    }
-    return updated;
   }
 
   async function openArtistRelease(release: ArtistRelease) {
@@ -1222,36 +1131,15 @@ export default function HomePage() {
     }
 
     pushSync(track, startAtMs, true);
-
-    let playableTrack = track;
-    if (isLegacyYoutubeAudio(track.audioUrl) || !track.audioUrl) {
-      setSearchStatus("Ищу трек на сервере…");
-      playableTrack = await resolveLegacyTrack(track);
-      setSearchStatus("");
-    }
-
-    if (
-      playableTrack.audioUrl &&
-      !playableTrack.audioUrl.startsWith("embed:") &&
-      !isDemoPreviewUrl(playableTrack.audioUrl) &&
-      engineRef.current
-    ) {
-      const playableUrl = await resolveCachedAudioUrl(playableTrack.audioUrl);
-      try {
-        await engineRef.current.load({ ...playableTrack, audioUrl: playableUrl }, true);
-        if (startAtMs > 0) {
-          await engineRef.current.seek(startAtMs);
-        }
-        setIsPlaying(true);
-        pushSync(playableTrack, startAtMs, true);
-      } catch {
-        setIsPlaying(false);
-        setSearchStatus("Не удалось запустить трек. Попробуй ещё раз или выбери другой.");
+    if (track.audioUrl && !track.audioUrl.startsWith("embed:") && !isDemoPreviewUrl(track.audioUrl) && engineRef.current) {
+      const playableUrl = await resolveCachedAudioUrl(track.audioUrl);
+      await engineRef.current.load({ ...track, audioUrl: playableUrl }, true);
+      if (startAtMs > 0) {
+        await engineRef.current.seek(startAtMs);
       }
+      setIsPlaying(true);
+      pushSync(track, startAtMs, true);
     } else {
-      if (playableTrack.audioUrl?.startsWith("embed:")) {
-        setSearchStatus("Трек не нашёлся на сервере — открываю YouTube-плеер (нужен доступ к YouTube)");
-      }
       setIsPlaying(false);
     }
   }
@@ -1354,23 +1242,10 @@ export default function HomePage() {
       try {
         await engineRef.current.play();
       } catch {
-        try {
-          const fresh = await resolveLegacyTrack(currentTrack);
-          const targetUrl = fresh.audioUrl.startsWith("embed:") ? "" : fresh.audioUrl;
-          if (!targetUrl) {
-            setIsPlaying(false);
-            setSearchStatus("Трек не нашёлся на сервере — попробуй выбрать другой");
-            return;
-          }
-          const playableUrl = await resolveCachedAudioUrl(targetUrl);
-          await engineRef.current.load({ ...fresh, audioUrl: playableUrl }, true);
-          if (positionMs > 0) {
-            await engineRef.current.seek(positionMs);
-          }
-        } catch {
-          setIsPlaying(false);
-          setSearchStatus("Не удалось запустить трек. Попробуй ещё раз или выбери другой.");
-          return;
+        const playableUrl = await resolveCachedAudioUrl(currentTrack.audioUrl);
+        await engineRef.current.load({ ...currentTrack, audioUrl: playableUrl }, true);
+        if (positionMs > 0) {
+          await engineRef.current.seek(positionMs);
         }
       }
       setIsPlaying(true);
@@ -1540,7 +1415,7 @@ export default function HomePage() {
 
     void (async () => {
       try {
-        let vid = getYouTubeVideoId(currentTrack.audioUrl);
+        let vid = extractYtVideoId(currentTrack.audioUrl);
         if (!vid) {
           const q = [currentTrack.artist, currentTrack.title, "audio"].filter(Boolean).join(" ");
           const ytRes = await fetch("/api/yt?q=" + encodeURIComponent(q), { cache: "no-store" });

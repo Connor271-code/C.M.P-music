@@ -17,12 +17,6 @@ declare global {
   }
 }
 
-const HLS_TIMEOUT_MS = 15_000;
-
-function isHlsSource(url: string): boolean {
-  return url.includes("/api/sc/playlist") || /\.m3u8(\?|#|$)/i.test(url);
-}
-
 export function createWebAudioEngine(): AudioEngine {
   const audio = new Audio();
   audio.preload = "auto";
@@ -32,35 +26,6 @@ export function createWebAudioEngine(): AudioEngine {
   let audioCtx: AudioContext | null = null;
   let gainNode: GainNode | null = null;
   let targetGain = 0.72;
-  let hls: import("hls.js").default | null = null;
-  let loadSeq = 0;
-  let lastErrorAt = 0;
-  const errorListeners = new Set<(message: string) => void>();
-
-  function emitError(message: string) {
-    // не спамим одинаковыми ошибками подряд
-    const now = Date.now();
-    if (now - lastErrorAt < 1500) return;
-    lastErrorAt = now;
-    for (const cb of errorListeners) {
-      try {
-        cb(message);
-      } catch {
-        // слушатель не должен ломать движок
-      }
-    }
-  }
-
-  function destroyHls() {
-    if (hls) {
-      try {
-        hls.destroy();
-      } catch {
-        // ignore
-      }
-      hls = null;
-    }
-  }
 
   function publishPresence(isPlaying: boolean) {
     if (typeof window === "undefined") return;
@@ -108,7 +73,7 @@ export function createWebAudioEngine(): AudioEngine {
             position: positionSec,
           });
         } catch {
-          // позиция может быть вне диапазона во время переключения трека
+          // пропускаем до полной загрузки метаданных
         }
       }
     }
@@ -147,75 +112,13 @@ export function createWebAudioEngine(): AudioEngine {
   audio.addEventListener("pause", () => publishPresence(false));
   audio.addEventListener("timeupdate", () => publishPresence(!audio.paused));
   audio.addEventListener("ended", () => publishPresence(false));
-  audio.addEventListener("error", () => {
-    if (hls) return; // ошибками HLS занимается hls.js
-    if (!audio.src) return;
-    emitError("audio_error");
-  });
-
-  async function attachHls(url: string, seq: number): Promise<void> {
-    const mod = await import("hls.js");
-    if (seq !== loadSeq) return;
-    const Hls = mod.default;
-
-    if (!Hls.isSupported()) {
-      if (audio.canPlayType("application/vnd.apple.mpegurl") || audio.canPlayType("application/x-mpegURL")) {
-        audio.src = url;
-        audio.load();
-        return;
-      }
-      throw new Error("hls_not_supported");
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      const instance = new Hls({
-        enableWorker: true,
-        backBufferLength: 30,
-        maxBufferLength: 30,
-        manifestLoadingTimeOut: 12_000,
-        manifestLoadingMaxRetry: 2,
-        levelLoadingTimeOut: 12_000,
-        fragLoadingTimeOut: 20_000,
-        fragLoadingMaxRetry: 3,
-      });
-      hls = instance;
-      let settled = false;
-      const finish = (err?: Error) => {
-        if (settled) return;
-        settled = true;
-        window.clearTimeout(timer);
-        if (err) {
-          if (hls === instance) destroyHls();
-          reject(err);
-        } else {
-          resolve();
-        }
-      };
-      const timer = window.setTimeout(() => finish(new Error("hls_timeout")), HLS_TIMEOUT_MS);
-
-      instance.on(Hls.Events.MANIFEST_PARSED, () => finish());
-      instance.on(Hls.Events.ERROR, (_event, data) => {
-        if (!data.fatal) return;
-        const message = `hls:${data.type}:${data.details}`;
-        if (!settled) {
-          finish(new Error(message));
-        } else {
-          emitError(message);
-        }
-      });
-
-      instance.attachMedia(audio);
-      instance.loadSource(url);
-    });
-  }
 
   return {
     async load(track: Track, autoPlay = true) {
       activeTrack = track;
-      const seq = ++loadSeq;
       audio.pause();
-      destroyHls();
-      audio.removeAttribute("src");
+      audio.currentTime = 0;
+      audio.src = track.audioUrl;
       audio.load();
 
       if ("mediaSession" in navigator) {
@@ -230,23 +133,9 @@ export function createWebAudioEngine(): AudioEngine {
       }
 
       publishPresence(false);
-
-      if (isHlsSource(track.audioUrl)) {
-        await attachHls(track.audioUrl, seq);
-        if (seq !== loadSeq) return;
-      } else {
-        audio.src = track.audioUrl;
-        audio.load();
-      }
-
       if (autoPlay) {
         ensureAudioGraph();
-        try {
-          await audio.play();
-        } catch (err) {
-          if (seq === loadSeq) emitError(err instanceof Error ? err.message : "play_failed");
-          throw err;
-        }
+        await audio.play();
       }
     },
     async play() {
@@ -277,10 +166,6 @@ export function createWebAudioEngine(): AudioEngine {
     onEnded(cb) {
       audio.addEventListener("ended", cb);
       return () => audio.removeEventListener("ended", cb);
-    },
-    onError(cb) {
-      errorListeners.add(cb);
-      return () => errorListeners.delete(cb);
     },
   };
 }

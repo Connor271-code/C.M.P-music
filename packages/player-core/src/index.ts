@@ -24,8 +24,6 @@ export interface AudioEngine {
   setVolume(volume: number): void;
   onTimeUpdate(cb: (positionMs: number) => void): () => void;
   onEnded(cb: () => void): () => void;
-  /** Необязательно: движок сообщает об ошибке загрузки/потока */
-  onError?(cb: (message: string) => void): () => void;
 }
 
 const LRC_TAG = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g;
