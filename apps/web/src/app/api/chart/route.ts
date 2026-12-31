@@ -94,8 +94,14 @@ export async function GET() {
 
   for (const ep of endpoints) {
     try {
+      const reqHeaders = new Headers(headers);
+      for (const [key, value] of Object.entries(ep.extraHeaders)) {
+        if (typeof value === "string") {
+          reqHeaders.set(key, value);
+        }
+      }
       const res = await fetch(ep.url, {
-        headers: { ...headers, ...(ep.extraHeaders as Record<string, string>) },
+        headers: reqHeaders,
         cache: "no-store",
       });
       if (!res.ok) continue;
