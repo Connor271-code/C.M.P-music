@@ -407,3 +407,130 @@ body {
   }
 }
 /* cmp-mobile-layout-fix-end */
+
+/* CMP-LIQUID-GOLD-START */
+html {
+  font-size: 17.5px;
+}
+
+body {
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  background-color: #090806 !important;
+  background-image:
+    radial-gradient(960px 540px at 16% 10%, rgba(245, 215, 127, 0.34), transparent 60%),
+    radial-gradient(880px 520px at 84% 16%, rgba(212, 175, 55, 0.28), transparent 58%),
+    radial-gradient(980px 620px at 52% 95%, rgba(232, 195, 92, 0.26), transparent 62%),
+    linear-gradient(135deg, #090806 0%, #191307 32%, #0c0a07 64%, #241b09 100%) !important;
+  background-size: 180% 180%;
+  animation: cmpGoldWaterFlow 18s ease-in-out infinite alternate;
+}
+
+body::before,
+body::after {
+  content: "";
+  position: fixed;
+  inset: -12%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+body::before {
+  background:
+    repeating-radial-gradient(
+      circle at 26% 32%,
+      rgba(247, 222, 138, 0.085) 0px,
+      rgba(247, 222, 138, 0.085) 1.5px,
+      transparent 18px,
+      transparent 48px
+    ),
+    repeating-radial-gradient(
+      circle at 76% 68%,
+      rgba(212, 175, 55, 0.07) 0px,
+      rgba(212, 175, 55, 0.07) 1.5px,
+      transparent 22px,
+      transparent 56px
+    );
+  filter: blur(9px);
+  opacity: 0.8;
+  animation: cmpWaterRipple 15s ease-in-out infinite alternate;
+}
+
+body::after {
+  background: linear-gradient(
+    115deg,
+    transparent 24%,
+    rgba(245, 215, 127, 0.09) 45%,
+    rgba(255, 239, 184, 0.16) 50%,
+    rgba(212, 175, 55, 0.08) 55%,
+    transparent 76%
+  );
+  filter: blur(18px);
+  animation: cmpWaterCaustic 12s ease-in-out infinite;
+}
+
+body > * {
+  position: relative;
+  z-index: 1;
+}
+
+@keyframes cmpGoldWaterFlow {
+  0% {
+    background-position: 0% 25%;
+  }
+  50% {
+    background-position: 65% 75%;
+  }
+  100% {
+    background-position: 100% 20%;
+  }
+}
+
+@keyframes cmpWaterRipple {
+  0% {
+    transform: translate3d(-2%, -1.5%, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(2%, 2%, 0) scale(1.05);
+  }
+}
+
+@keyframes cmpWaterCaustic {
+  0% {
+    transform: translate3d(-28%, -8%, 0) rotate(-3deg);
+    opacity: 0.4;
+  }
+  50% {
+    transform: translate3d(18%, 6%, 0) rotate(2deg);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(38%, -4%, 0) rotate(-2deg);
+    opacity: 0.35;
+  }
+}
+/* CMP-LIQUID-GOLD-END */
+
+/* CMP-SPLASH-MOTION-START */
+img[src*="splash-hero"] {
+  will-change: transform, filter;
+  transform-origin: 50% 42%;
+  animation: cmpSplashKenBurns 7.5s ease-in-out infinite alternate !important;
+}
+
+@keyframes cmpSplashKenBurns {
+  0% {
+    transform: scale(1.02) translate3d(0%, 0%, 0);
+    filter: brightness(0.96) contrast(1.03);
+  }
+  50% {
+    transform: scale(1.08) translate3d(-1.4%, -1%, 0);
+    filter: brightness(1.05) contrast(1.06);
+  }
+  100% {
+    transform: scale(1.12) translate3d(1.2%, -1.6%, 0);
+    filter: brightness(1.02) contrast(1.05);
+  }
+}
+/* CMP-SPLASH-MOTION-END */
