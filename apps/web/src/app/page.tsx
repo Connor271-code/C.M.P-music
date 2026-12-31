@@ -1154,12 +1154,27 @@ export default function HomePage() {
       await selectTrack(match, remoteSync.positionMs, true);
       setRemoteSync(null);
     } else {
-    const query = [remoteSync.artist, remoteSync.title].filter(Boolean).join(" ").trim();
-    if (query) {
+        const cleanArtist = (remoteSync.artist || "").replace(/[&+,]/g, " ").replace(/\s+/g, " ").trim();
+    const cleanTitle = (remoteSync.title || "").trim();
+    const queries = Array.from(
+      new Set(
+        [
+          [cleanArtist, cleanTitle].filter(Boolean).join(" ").trim(),
+          cleanTitle,
+          [remoteSync.title, remoteSync.artist].filter(Boolean).join(" ").trim(),
+        ].filter(Boolean),
+      ),
+    );
+    let lastReason = "empty-query";
+    if (queries.length > 0) {
       setSyncNotice(`Ищу «${remoteSync.title}» онлайн...`);
-      try {
-        const res = await fetch("/api/yt?q=" + encodeURIComponent(query), { cache: "no-store" });
-        if (res.ok) {
+      for (const q of queries) {
+        try {
+          const res = await fetch("/api/yt?q=" + encodeURIComponent(q), { cache: "no-store" });
+          if (!res.ok) {
+            lastReason = "http-" + res.status;
+            continue;
+          }
           const data = await res.json();
           const list = Array.isArray(data)
             ? data
@@ -1173,33 +1188,33 @@ export default function HomePage() {
           const vid = /^[a-zA-Z0-9_-]{11}$/.test(rawId)
             ? rawId
             : (String(first?.url || first?.embedUrl || "").match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1] ?? "");
-          if (vid) {
-            const onlineTrack = {
-              ...(tracks[0] ?? {}),
-              id: `yt-${vid}`,
-              title: remoteSync.title,
-              artist: remoteSync.artist || String(first?.author || first?.channel || ""),
-              audioUrl: `embed:https://youtube.com/embed/${vid}`,
-            };
-            setTracks((prev) =>
-              prev.some((t) => makeTrackKey(t.title, t.artist) === remoteSync.trackKey)
-                ? prev
-                : [onlineTrack, ...prev],
-            );
-            setSyncNotice("");
-            await selectTrack(onlineTrack, remoteSync.positionMs, true);
-            setRemoteSync(null);
-            return;
+          if (!vid) {
+            lastReason = "no-videoId";
+            continue;
           }
+          const onlineTrack = {
+            ...(tracks[0] ?? {}),
+            id: `yt-${vid}`,
+            title: remoteSync.title,
+            artist: remoteSync.artist || String(first?.author || first?.channel || ""),
+            audioUrl: `embed:https://www.youtube.com/embed/${vid}`,
+          };
+          setTracks((prev) =>
+            prev.some((t) => makeTrackKey(t.title, t.artist) === remoteSync.trackKey)
+              ? prev
+              : [onlineTrack, ...prev],
+          );
+          setSyncNotice("");
+          await selectTrack(onlineTrack, remoteSync.positionMs, true);
+          setRemoteSync(null);
+          return;
+        } catch (err) {
+          lastReason = err instanceof Error ? err.message : "fetch-error";
         }
-      } catch {
-        // fallback к подсказке про локальный файл ниже
       }
     }
     pendingResumeRef.current = remoteSync;
-    setSyncNotice(
-      `Добавь файл «${remoteSync.title}» через «+ MP3 / LRC» — перемотаю сразу на ${formatTime(remoteSync.positionMs)}.`,
-    );
+    setSyncNotice(`Не удалось автозапустить «${remoteSync.title}» (${lastReason}).`);
   }
   }
 
