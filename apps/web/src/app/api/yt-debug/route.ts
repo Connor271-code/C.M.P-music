@@ -328,20 +328,34 @@ export async function GET(req: Request) {
       const probes: unknown[] = [];
       for (const [name, url] of variants) {
         try {
-          const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000), cache: "no-store" });
-          const text = await r.text();
+          const r = await fetch(url, { headers: { "User-Agent": UA, Accept: "application/json" }, signal: AbortSignal.timeout(10000), cache: "no-store" });
+          let text = await r.text();
+          let finalUrl = url;
+          let signedHost = "";
+          try {
+            const jj = JSON.parse(text) as { url?: string };
+            if (jj.url) {
+              finalUrl = jj.url;
+              signedHost = new URL(jj.url).host;
+              const mr = await fetch(jj.url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000), cache: "no-store" });
+              text = await mr.text();
+            }
+          } catch {
+            // not JSON, already m3u8
+          }
           const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
           const uris = Array.from(text.matchAll(/URI="([^"]+)"/g)).map((m) => m[1]);
           const segs = lines.filter((l) => !l.startsWith("#"));
           probes.push({
             name,
             status: r.status,
+            signedHost,
             ctype: r.headers.get("content-type"),
             len: text.length,
             lines: lines.length,
-            head: lines.slice(0, 8).map((l) => l.slice(0, 110)),
+            head: lines.slice(0, 16).map((l) => l.slice(0, 130)),
             segCount: segs.length,
-            segHosts: Array.from(new Set(segs.map((s) => { try { return new URL(s, url).host; } catch { return "rel"; } }))),
+            segHosts: Array.from(new Set(segs.map((s) => { try { return new URL(s, finalUrl).host; } catch { return "rel"; } }))),
             seg0: segs[0]?.slice(0, 90),
             uriAttrs: uris.slice(0, 4).map((u) => u.slice(0, 90)),
             keyLines: lines.filter((l) => l.startsWith("#EXT-X-KEY") || l.startsWith("#EXT-X-MAP") || l.startsWith("#EXT-X-SESSION")).map((l) => l.slice(0, 120)),
