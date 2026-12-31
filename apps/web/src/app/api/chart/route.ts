@@ -74,7 +74,7 @@ export async function GET() {
   const endpoints = [
     {
       source: "yandex-music-api",
-      url: "https://yandex.net",
+      url: "https://api.music.yandex.net/landing3/chart/russia",
       extraHeaders: { "X-Yandex-Music-Client": "YandexMusicAndroid/24023621" },
       pick: (json: unknown): YmChartEntry[] => {
         const j = json as { result?: { chart?: { tracks?: YmChartEntry[] } } };
@@ -83,8 +83,8 @@ export async function GET() {
     },
     {
       source: "yandex-music-handler",
-      url: "https://yandex.ru",
-      extraHeaders: { Referer: "https://yandex.ru" },
+      url: "https://music.yandex.ru/handlers/main.jsx?what=chart",
+      extraHeaders: { Referer: "https://music.yandex.ru/chart" },
       pick: (json: unknown): YmChartEntry[] => {
         const j = json as { chartPositions?: YmChartEntry[] };
         return Array.isArray(j?.chartPositions) ? j.chartPositions : [];
@@ -95,7 +95,7 @@ export async function GET() {
   for (const ep of endpoints) {
     try {
       const res = await fetch(ep.url, {
-        headers: { ...headers, ...ep.extraHeaders },
+        headers: { ...headers, ...(ep.extraHeaders as Record<string, string>) },
         cache: "no-store",
       });
       if (!res.ok) continue;
