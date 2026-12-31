@@ -188,7 +188,7 @@ async function probeCobalt(base: string, videoId: string) {
   try {
     const res = await fetch(base, {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type: application/json" },
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
       body: JSON.stringify({ url: `https://www.youtube.com/watch?v=${videoId}`, downloadMode: "audio" }),
       signal: AbortSignal.timeout(9000),
       cache: "no-store",
@@ -373,8 +373,8 @@ export async function GET(req: Request) {
         );
         listResults.cobaltBases = bases.length;
         const probes = await Promise.all(bases.slice(0, 30).map((b) => probeCobalt(b, videoId)));
-        out.cobaltListProbes = probes.filter((p) => p.ok);
-        listResults.cobaltOkCount = probes.filter((p) => p.ok).length;
+        out.cobaltListProbes = probes.filter((p) => (p as { ok?: boolean }).ok);
+        listResults.cobaltOkCount = probes.filter((p) => (p as { ok?: boolean }).ok).length;
       } catch (e) {
         listResults.cobaltParseErr = String(e).slice(0, 80);
       }
@@ -392,8 +392,8 @@ export async function GET(req: Request) {
         .map((x) => x[1].uri!.replace(/\/$/, ""));
       listResults.invidiousBases = bases.length;
       const probes = await Promise.all(bases.map((b) => probeInvidious(b, videoId)));
-      out.invidiousListProbes = probes.filter((p) => p.ok);
-      listResults.invidiousOkCount = probes.filter((p) => p.ok).length;
+      out.invidiousListProbes = probes.filter((p) => (p as { ok?: boolean }).ok);
+      listResults.invidiousOkCount = probes.filter((p) => (p as { ok?: boolean }).ok).length;
     } catch (e) {
       listResults.invidiousListErr = String(e instanceof Error ? e.message : e).slice(0, 80);
     }
@@ -406,8 +406,8 @@ export async function GET(req: Request) {
       const bases = Array.from(new Set(arr.map((x) => (x.api_url ?? "").replace(/\/$/, "")).filter(Boolean)));
       listResults.pipedBases = bases.length;
       const probes = await Promise.all(bases.slice(0, 30).map((b) => probePiped(b, videoId)));
-      out.pipedListProbes = probes.filter((p) => p.ok);
-      listResults.pipedOkCount = probes.filter((p) => p.ok).length;
+      out.pipedListProbes = probes.filter((p) => (p as { ok?: boolean }).ok);
+      listResults.pipedOkCount = probes.filter((p) => (p as { ok?: boolean }).ok).length;
     } catch (e) {
       listResults.pipedListErr = String(e instanceof Error ? e.message : e).slice(0, 80);
     }
