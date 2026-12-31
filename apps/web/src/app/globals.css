@@ -560,3 +560,49 @@ select {
   }
 }
 /* CMP-LIQUID-GOLD-END */
+
+/* CMP-MOBILE-UX-START */
+@media (max-width: 768px) {
+  body {
+    padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    position: relative;
+    z-index: 2;
+    min-height: 42px;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    cursor: pointer;
+  }
+
+  button:active,
+  a:active,
+  [role="button"]:active {
+    transform: scale(0.97);
+    opacity: 0.9;
+  }
+
+  [class*="card"]::before,
+  [class*="card"]::after,
+  article::before,
+  article::after {
+    pointer-events: none !important;
+  }
+
+  header,
+  nav {
+    gap: 8px;
+  }
+
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+    min-height: 42px;
+  }
+}
+/* CMP-MOBILE-UX-END */
