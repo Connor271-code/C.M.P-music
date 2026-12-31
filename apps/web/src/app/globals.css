@@ -612,3 +612,49 @@ img.cmp-splash-live {
   }
 }
 /* CMP-SPLASH-MOTION-END */
+
+/* CMP-MOBILE-PERF-START */
+@media (max-width: 768px) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    animation: none !important;
+    background-size: 100% 100% !important;
+  }
+
+  body::before,
+  body::after {
+    animation: none !important;
+    filter: none !important;
+    opacity: 0.28;
+    will-change: auto !important;
+  }
+
+  .divide-y > button {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 58px;
+  }
+
+  img {
+    decoding: async;
+  }
+
+  [class*="backdrop-blur"] {
+    -webkit-backdrop-filter: blur(6px) !important;
+    backdrop-filter: blur(6px) !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body,
+  body::before,
+  body::after,
+  img.cmp-splash-live {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+/* CMP-MOBILE-PERF-END */
