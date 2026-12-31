@@ -1179,7 +1179,7 @@ export default function HomePage() {
               id: `yt-${vid}`,
               title: remoteSync.title,
               artist: remoteSync.artist || String(first?.author || first?.channel || ""),
-              audioUrl: `embed:https://youtube.com${vid}`,
+              audioUrl: `embed:https://youtube.com/embed/${vid}`,
             };
             setTracks((prev) =>
               prev.some((t) => makeTrackKey(t.title, t.artist) === remoteSync.trackKey)
