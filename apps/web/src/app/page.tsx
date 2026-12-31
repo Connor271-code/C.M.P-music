@@ -1154,11 +1154,53 @@ export default function HomePage() {
       await selectTrack(match, remoteSync.positionMs, true);
       setRemoteSync(null);
     } else {
-      pendingResumeRef.current = remoteSync;
-      setSyncNotice(
-        `Добавь файл «${remoteSync.title}» через «+ MP3 / LRC» — перемотаю сразу на ${formatTime(remoteSync.positionMs)}.`,
-      );
+    const query = [remoteSync.artist, remoteSync.title].filter(Boolean).join(" ").trim();
+    if (query) {
+      setSyncNotice(`Ищу «${remoteSync.title}» онлайн...`);
+      try {
+        const res = await fetch("/api/yt?q=" + encodeURIComponent(query), { cache: "no-store" });
+        if (res.ok) {
+          const data = await res.json();
+          const list = Array.isArray(data)
+            ? data
+            : Array.isArray(data?.items)
+              ? data.items
+              : Array.isArray(data?.results)
+                ? data.results
+                : [];
+          const first = list[0];
+          const rawId = String(first?.videoId || first?.id || "");
+          const vid = /^[a-zA-Z0-9_-]{11}$/.test(rawId)
+            ? rawId
+            : (String(first?.url || first?.embedUrl || "").match(/(?:v=|\/embed\/|youtu\.be\/)([a-zA-Z0-9_-]{11})/)?.[1] ?? "");
+          if (vid) {
+            const onlineTrack = {
+              ...(tracks[0] ?? {}),
+              id: `yt-${vid}`,
+              title: remoteSync.title,
+              artist: remoteSync.artist || String(first?.author || first?.channel || ""),
+              audioUrl: `embed:https://youtube.com{vid}`,
+            };
+            setTracks((prev) =>
+              prev.some((t) => makeTrackKey(t.title, t.artist) === remoteSync.trackKey)
+                ? prev
+                : [onlineTrack, ...prev],
+            );
+            setSyncNotice("");
+            await selectTrack(onlineTrack, remoteSync.positionMs, true);
+            setRemoteSync(null);
+            return;
+          }
+        }
+      } catch {
+        // fallback к подсказке про локальный файл ниже
+      }
     }
+    pendingResumeRef.current = remoteSync;
+    setSyncNotice(
+      `Добавь файл «${remoteSync.title}» через «+ MP3 / LRC» — перемотаю сразу на ${formatTime(remoteSync.positionMs)}.`,
+    );
+  }
   }
 
   nextTrackRef.current = () => {
