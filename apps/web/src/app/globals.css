@@ -518,21 +518,29 @@ body > * {
 
 /* CMP-SPLASH-MOTION-START */
 img[src*="splash-hero"] {
-  will-change: transform;
-  transform-origin: 50% 82%;
-  animation: cmpSplashChestBreath 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
+  animation: none !important;
+  transform: none !important;
 }
 
-@keyframes cmpSplashChestBreath {
+img[src*="splash-hero"].cmp-splash-chest {
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 88%;
+  -webkit-mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
+  mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
+  animation: cmpSplashChestMaskBreath 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
+}
+
+@keyframes cmpSplashChestMaskBreath {
   0%,
   100% {
-    transform: translate3d(0, 0px, 0) scale(1.01, 1.0);
+    transform: translate3d(0, 0px, 0) scale(1, 1);
   }
   42% {
-    transform: translate3d(0, -5px, 0) scale(1.022, 1.036);
+    transform: translate3d(0, -7px, 0) scale(1.028, 1.055);
   }
   58% {
-    transform: translate3d(0, -4px, 0) scale(1.02, 1.03);
+    transform: translate3d(0, -5.5px, 0) scale(1.022, 1.044);
   }
 }
 /* CMP-SPLASH-MOTION-END */
