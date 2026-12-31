@@ -188,27 +188,36 @@ async function probeCobalt(base: string, videoId: string) {
   try {
     const res = await fetch(base, {
       method: "POST",
-      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      headers: { Accept: "application/json", "Content-Type: application/json" },
       body: JSON.stringify({ url: `https://www.youtube.com/watch?v=${videoId}`, downloadMode: "audio" }),
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(9000),
       cache: "no-store",
     });
     const text = await res.text();
     let host = "";
     let range = "";
+    let ok = false;
     try {
-      const j = JSON.parse(text) as { url?: string; status?: string; error?: { code?: string } };
-      if (j.url && j.status !== "error") {
+      const j = JSON.parse(text) as {
+        url?: string;
+        status?: string;
+        error?: { code?: string };
+        picker?: Array<{ type?: string; url?: string }>;
+      };
+      const audioPick = j.picker?.find((p) => p.type === "audio" && p.url);
+      const targetUrl = j.url || audioPick?.url || "";
+      if (targetUrl && j.status !== "error") {
         try {
-          host = new URL(j.url).host;
+          host = new URL(targetUrl).host;
         } catch {
           host = "badurl";
         }
-        range = await checkAudioUrl(j.url);
+        range = await checkAudioUrl(targetUrl);
+        ok = range.startsWith("206");
       }
-      return { base, status: res.status, ms: Date.now() - t0, cobalt: j.status, err: j.error?.code, host, range };
+      return { base, ok, status: res.status, ms: Date.now() - t0, cobalt: j.status, err: j.error?.code, host, range };
     } catch {
-      return { base, status: res.status, ms: Date.now() - t0, body: text.slice(0, 80) };
+      return { base, ok: false, status: res.status, ms: Date.now() - t0, body: text.slice(0, 80) };
     }
   } catch (err) {
     return {
@@ -334,6 +343,75 @@ export async function GET(req: Request) {
   }
   if (parts.includes("cobalt")) {
     out.cobalt = await Promise.all(COBALT.map((b) => probeCobalt(b, videoId)));
+  }
+
+  if (parts.includes("meta")) {
+    // 1) Списки инстансов
+    const listResults: Record<string, unknown> = {};
+    try {
+      const r = await fetch("https://instances.cobalt.best/instances.json", {
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      });
+      const text = await r.text();
+      listResults.cobaltList = { status: r.status, len: text.length, sample: text.slice(0, 120) };
+      try {
+        const arr = JSON.parse(text) as Array<{
+          api?: string;
+          protocol?: string;
+          online?: boolean;
+          score?: number;
+          trust?: number;
+        }>;
+        const bases = Array.from(
+          new Set(
+            arr
+              .filter((x) => x.api && (x.protocol === "https" || !x.protocol))
+              .sort((a, b) => (b.score ?? 0) - (a.score ?? 0))
+              .map((x) => x.api!.replace(/\/$/, "")),
+          ),
+        );
+        listResults.cobaltBases = bases.length;
+        const probes = await Promise.all(bases.slice(0, 30).map((b) => probeCobalt(b, videoId)));
+        out.cobaltListProbes = probes.filter((p) => p.ok);
+        listResults.cobaltOkCount = probes.filter((p) => p.ok).length;
+      } catch (e) {
+        listResults.cobaltParseErr = String(e).slice(0, 80);
+      }
+    } catch (e) {
+      listResults.cobaltListErr = String(e instanceof Error ? e.message : e).slice(0, 80);
+    }
+    try {
+      const r = await fetch("https://api.invidious.io/instances.json?sort_by=health", {
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      });
+      const arr = (await r.json()) as Array<[string, { uri?: string; api?: boolean; type?: string }]>;
+      const bases = arr
+        .filter((x) => x[1]?.uri && x[1]?.type === "https")
+        .map((x) => x[1].uri!.replace(/\/$/, ""));
+      listResults.invidiousBases = bases.length;
+      const probes = await Promise.all(bases.map((b) => probeInvidious(b, videoId)));
+      out.invidiousListProbes = probes.filter((p) => p.ok);
+      listResults.invidiousOkCount = probes.filter((p) => p.ok).length;
+    } catch (e) {
+      listResults.invidiousListErr = String(e instanceof Error ? e.message : e).slice(0, 80);
+    }
+    try {
+      const r = await fetch("https://piped-instances.kavin.rocks/", {
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      });
+      const arr = (await r.json()) as Array<{ api_url?: string; name?: string }>;
+      const bases = Array.from(new Set(arr.map((x) => (x.api_url ?? "").replace(/\/$/, "")).filter(Boolean)));
+      listResults.pipedBases = bases.length;
+      const probes = await Promise.all(bases.slice(0, 30).map((b) => probePiped(b, videoId)));
+      out.pipedListProbes = probes.filter((p) => p.ok);
+      listResults.pipedOkCount = probes.filter((p) => p.ok).length;
+    } catch (e) {
+      listResults.pipedListErr = String(e instanceof Error ? e.message : e).slice(0, 80);
+    }
+    out.lists = listResults;
   }
 
   return NextResponse.json(out);
