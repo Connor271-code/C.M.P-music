@@ -412,15 +412,55 @@ body {
 
 
 
+
+
+/* CMP-SPLASH-MOTION-START */
+img[src*="splash-hero"] {
+  animation: none !important;
+  transform: none !important;
+}
+
+img[src*="splash-hero"].cmp-splash-chest {
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 88%;
+  -webkit-mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
+  mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
+  animation: cmpSplashChestMaskBreath 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
+}
+
+@keyframes cmpSplashChestMaskBreath {
+  0%,
+  100% {
+    transform: translate3d(0, 0px, 0) scale(1, 1);
+  }
+  42% {
+    transform: translate3d(0, -7px, 0) scale(1.028, 1.055);
+  }
+  58% {
+    transform: translate3d(0, -5.5px, 0) scale(1.022, 1.044);
+  }
+}
+/* CMP-SPLASH-MOTION-END */
+
 /* CMP-LIQUID-GOLD-START */
 html {
-  font-size: 17.5px;
+  font-size: 15.5px;
+  overflow-x: clip;
+}
+
+@media (min-width: 769px) {
+  html {
+    font-size: 17.5px;
+  }
 }
 
 body {
   position: relative;
+  isolation: isolate;
   min-height: 100vh;
-  overflow-x: hidden;
+  min-height: 100dvh;
+  overflow-x: clip;
   background-color: #090806 !important;
   background-image:
     radial-gradient(980px 560px at 16% 10%, rgba(255, 214, 90, 0.46), transparent 58%),
@@ -436,8 +476,9 @@ body::after {
   content: "";
   position: fixed;
   inset: -12%;
-  pointer-events: none;
-  z-index: 0;
+  pointer-events: none !important;
+  touch-action: none;
+  z-index: -1;
 }
 
 body::before {
@@ -474,9 +515,13 @@ body::after {
   animation: cmpWaterCaustic 12s ease-in-out infinite;
 }
 
-body > * {
-  position: relative;
-  z-index: 1;
+button,
+a,
+[role="button"],
+input,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 @keyframes cmpGoldWaterFlow {
@@ -515,32 +560,3 @@ body > * {
   }
 }
 /* CMP-LIQUID-GOLD-END */
-
-/* CMP-SPLASH-MOTION-START */
-img[src*="splash-hero"] {
-  animation: none !important;
-  transform: none !important;
-}
-
-img[src*="splash-hero"].cmp-splash-chest {
-  pointer-events: none;
-  will-change: transform;
-  transform-origin: 50% 88%;
-  -webkit-mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
-  mask-image: radial-gradient(ellipse 46% 32% at 50% 84%, #000 32%, rgba(0, 0, 0, 0.55) 56%, transparent 80%);
-  animation: cmpSplashChestMaskBreath 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
-}
-
-@keyframes cmpSplashChestMaskBreath {
-  0%,
-  100% {
-    transform: translate3d(0, 0px, 0) scale(1, 1);
-  }
-  42% {
-    transform: translate3d(0, -7px, 0) scale(1.028, 1.055);
-  }
-  58% {
-    transform: translate3d(0, -5.5px, 0) scale(1.022, 1.044);
-  }
-}
-/* CMP-SPLASH-MOTION-END */
