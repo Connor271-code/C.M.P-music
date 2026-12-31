@@ -356,6 +356,7 @@ export async function GET(req: Request) {
           );
           const trackText = await trackRes.text();
           let ta = "";
+          let transcodingUrls: Array<{ url: string; protocol: string; mime: string; quality: string; snipped: boolean }> = [];
           try {
             const tj = JSON.parse(trackText) as {
               track_authorization?: string;
@@ -365,8 +366,25 @@ export async function GET(req: Request) {
               genre?: string;
               duration?: number;
               label_name?: string;
+              media?: {
+                transcodings?: Array<{
+                  url?: string;
+                  format?: { protocol?: string; mime_type?: string };
+                  quality?: string;
+                  snipped?: boolean;
+                }>;
+              };
             };
             ta = tj.track_authorization ?? "";
+            transcodingUrls = (tj.media?.transcodings ?? [])
+              .filter((t) => t.url)
+              .map((t) => ({
+                url: t.url!,
+                protocol: t.format?.protocol ?? "",
+                mime: t.format?.mime_type ?? "",
+                quality: t.quality ?? "",
+                snipped: Boolean(t.snipped),
+              }));
             scOut.track = {
               status: trackRes.status,
               streamable: tj.streamable,
@@ -376,10 +394,46 @@ export async function GET(req: Request) {
               dur: tj.duration,
               label: tj.label_name,
               hasAuth: Boolean(ta),
+              transcodings: transcodingUrls.map((t) => `${t.protocol}:${t.mime}:${t.quality}:snipped=${t.snipped}`),
             };
           } catch {
             scOut.track = { status: trackRes.status, body: trackText.slice(0, 120) };
           }
+          scOut.transcodingProbes = await Promise.all(
+            transcodingUrls.slice(0, 6).map(async (t) => {
+              const t0 = Date.now();
+              try {
+                const r = await fetch(`${t.url}?client_id=${clientId}`, {
+                  headers: { Accept: "application/json" },
+                  signal: AbortSignal.timeout(9000),
+                  cache: "no-store",
+                });
+                const text = await r.text();
+                if (!r.ok) return { kind: `${t.protocol}:${t.mime}`, status: r.status, body: text.slice(0, 80), ms: Date.now() - t0 };
+                const j = JSON.parse(text) as { url?: string };
+                const signed = j.url ?? "";
+                let check = "";
+                if (signed) {
+                  try {
+                    const sr = await fetch(signed, {
+                      headers: { Range: "bytes=0-2047", "User-Agent": UA },
+                      signal: AbortSignal.timeout(9000),
+                      cache: "no-store",
+                    });
+                    const buf = await sr.arrayBuffer();
+                    check = `${sr.status}:${(sr.headers.get("content-type") ?? "").split(";")[0]}:${buf.byteLength}b:${(sr.headers.get("content-range") ?? "").slice(0, 30)}`;
+                    const head = new TextDecoder().decode(buf.slice(0, 40)).replace(/\s+/g, " ");
+                    if (head.startsWith("#EXTM3U")) check += `:m3u8[${head.slice(0, 30)}]`;
+                  } catch (e) {
+                    check = `err:${String(e instanceof Error ? e.message : e).slice(0, 50)}`;
+                  }
+                }
+                return { kind: `${t.protocol}:${t.mime}:${t.quality}:snipped=${t.snipped}`, status: r.status, signed: signed.slice(0, 80), signedHost: signed ? (() => { try { return new URL(signed).host; } catch { return "bad"; } })() : "", check, ms: Date.now() - t0 };
+              } catch (e) {
+                return { kind: `${t.protocol}:${t.mime}`, error: String(e instanceof Error ? e.message : e).slice(0, 60), ms: Date.now() - t0 };
+              }
+            }),
+          );
           const probeJson = async (name: string, url: string) => {
             try {
               const r = await fetch(url, {
