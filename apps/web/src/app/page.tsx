@@ -462,6 +462,14 @@ export default function HomePage() {
       window.dispatchEvent(new Event("focus"));
       window.dispatchEvent(new Event("online"));
     };
+    fetch("/api/chart", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (Array.isArray(data?.items) && data.items.length > 0) {
+          setCmpChartEntries(data.items.slice(0, 50));
+        }
+      })
+      .catch(() => {});
     window.addEventListener("cmp:auth-changed", syncOnAuth);
     const id = window.setTimeout(syncOnAuth, 600);
     return () => {
