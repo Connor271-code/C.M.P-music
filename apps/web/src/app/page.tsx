@@ -1168,7 +1168,7 @@ export default function HomePage() {
               : Array.isArray(data?.results)
                 ? data.results
                 : [];
-          const first = list[0];
+          const first = list[0] ?? data;
           const rawId = String(first?.videoId || first?.id || "");
           const vid = /^[a-zA-Z0-9_-]{11}$/.test(rawId)
             ? rawId
