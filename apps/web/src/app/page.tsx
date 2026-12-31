@@ -361,7 +361,7 @@ export default function HomePage() {
   const [externalUrl, setExternalUrl] = useState("");
   const [externalTitle, setExternalTitle] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
-  const [cmpChartEntries, setCmpChartEntries] = useState<Array<{ rank: number; title: string; artist: string; videoId?: string }>>(() => {
+  const [cmpChartEntries, setCmpChartEntries] = useState<Array<{ rank: number; title: string; artist: string; videoId?: string; coverUrl?: string; durationMs?: number }>>(() => {
     const seeds: Array<[string, string]> = [
       ["СНАЧАЛА", "Toxi$"],
       ["ЗНАК", "Toxi$ & Дора"],
@@ -2639,20 +2639,45 @@ export default function HomePage() {
             <section className="border-t border-[#d4af6a]/20 p-5">
               <div className="mb-4 flex items-center justify-between">
                 <h3 className="text-sm font-bold text-[#fae8b8]">Чарты · Топ 1–50</h3>
-                <span className="text-[11px] text-[#d7c69d]">50 треков</span>
+                <span className="text-[11px] text-[#d7c69d]">Яндекс Музыка · {cmpChartEntries.length} треков</span>
               </div>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+              <div className="divide-y divide-[#d4af6a]/15 overflow-hidden rounded-2xl border border-[#d4af6a]/20 bg-[#120e07]/75">
                 {cmpChartEntries.map((item) => (
                   <button
-                    key={`chart-${item.rank}`}
+                    key={`chart-${item.rank}-${item.title}`}
                     type="button"
                     onClick={() => void playQuickEntry(item.title, item.artist, item.videoId)}
-                    className="flex items-center gap-2.5 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/55 active:scale-[0.99]"
+                    className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
                   >
-                    <span className="shrink-0 text-[11px] font-bold text-[#f5d77f]">Топ {item.rank}</span>
+                    <span className="w-7 shrink-0 text-center text-xs font-bold tabular-nums text-[#f5d77f]">
+                      {item.rank}
+                    </span>
+                    <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#d4af6a]/25 bg-[#1b150b]">
+                      {item.coverUrl ? (
+                        <img
+                          src={item.coverUrl}
+                          alt={item.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-full w-full items-center justify-center text-xs text-[#d4af6a]/70">
+                          ♪
+                        </span>
+                      )}
+                    </div>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-semibold text-[#fff7df]">{item.title}</span>
-                      <span className="block truncate text-[10px] text-[#d7c69d]">{item.artist}</span>
+                      <span className="block truncate text-xs font-semibold text-[#fff7df]">
+                        {item.title}
+                      </span>
+                      <span className="block truncate text-[11px] text-[#d7c69d]">
+                        {item.artist}
+                      </span>
+                    </span>
+                    <span className="shrink-0 text-[11px] tabular-nums text-[#d7c69d]">
+                      {typeof item.durationMs === "number" && item.durationMs > 0
+                        ? formatTime(item.durationMs)
+                        : "—:—"}
                     </span>
                   </button>
                 ))}
