@@ -454,7 +454,8 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
           </button>
         </div>
       ) : (
-      <button
+      <div className="flex shrink-0 items-center gap-2">
+<button
         type="button"
         onClick={() => window.dispatchEvent(new CustomEvent("cmp:open-profile"))}
         className="shrink-0 rounded-full border border-[#d4af6a]/45 bg-[#1b150b] px-3.5 py-1.5 text-xs font-medium text-[#fae8b8] transition hover:border-[#fae8b8] active:scale-95"
@@ -471,6 +472,7 @@ export function AuthBar({ tracks, onTrackDeleted }: AuthBarProps) {
         >
           Войти
         </button>
+</div>
       )}
       {modals}
     </>
