@@ -278,6 +278,85 @@ export async function GET(req: Request) {
     }
   }
 
+  if (parts.includes("hlsx")) {
+    const UA =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const outHls: Record<string, unknown> = {};
+    try {
+      const home = await fetch("https://soundcloud.com/", {
+        headers: { "User-Agent": UA },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      });
+      const html = await home.text();
+      const assets = Array.from(new Set(html.match(/https:\/\/a-v2\.sndcdn\.com\/assets\/[^"'\s]+\.js/g) ?? [])).slice(0, 25);
+      let clientId = "";
+      await Promise.all(
+        assets.map(async (a) => {
+          if (clientId) return;
+          try {
+            const js = await (await fetch(a, { signal: AbortSignal.timeout(8000), cache: "no-store" })).text();
+            const m = js.match(/client_id\s*[:=]\s*"([A-Za-z0-9]{24,})"/);
+            if (m) clientId = m[1];
+          } catch {
+            // ignore
+          }
+        }),
+      );
+      const tid = Number(searchParams.get("tid") ?? 760194115);
+      const tr = await fetch(`https://api-v2.soundcloud.com/tracks/${tid}?client_id=${clientId}`, {
+        headers: { Accept: "application/json" },
+        signal: AbortSignal.timeout(9000),
+        cache: "no-store",
+      });
+      const tj = (await tr.json()) as {
+        track_authorization?: string;
+        media?: { transcodings?: Array<{ url?: string; format?: { protocol?: string; mime_type?: string }; quality?: string }> };
+      };
+      const transcodings = tj.media?.transcodings ?? [];
+      const hlsT = transcodings.find((t) => t.format?.protocol === "hls" && t.format?.mime_type?.includes("mp4"));
+      const t0 = transcodings.find((t) => t.format?.protocol === "hls");
+      outHls.ta = tj.track_authorization ? "yes" : "no";
+      outHls.transcodings = transcodings.map((t) => `${t.format?.protocol}:${t.format?.mime_type}:${t.quality}`);
+      const variants: Array<[string, string]> = [];
+      if (hlsT?.url) {
+        variants.push(["cid", `${hlsT.url}?client_id=${clientId}`]);
+        variants.push(["cid+ta", `${hlsT.url}?client_id=${clientId}&track_authorization=${encodeURIComponent(tj.track_authorization ?? "")}`]);
+      }
+      if (t0?.url) variants.push(["first+cid", `${t0.url}?client_id=${clientId}`]);
+      if (t0?.url) variants.push(["first+cid+ta", `${t0.url}?client_id=${clientId}&track_authorization=${encodeURIComponent(tj.track_authorization ?? "")}`]);
+      const probes: unknown[] = [];
+      for (const [name, url] of variants) {
+        try {
+          const r = await fetch(url, { headers: { "User-Agent": UA }, signal: AbortSignal.timeout(10000), cache: "no-store" });
+          const text = await r.text();
+          const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+          const uris = Array.from(text.matchAll(/URI="([^"]+)"/g)).map((m) => m[1]);
+          const segs = lines.filter((l) => !l.startsWith("#"));
+          probes.push({
+            name,
+            status: r.status,
+            ctype: r.headers.get("content-type"),
+            len: text.length,
+            lines: lines.length,
+            head: lines.slice(0, 8).map((l) => l.slice(0, 110)),
+            segCount: segs.length,
+            segHosts: Array.from(new Set(segs.map((s) => { try { return new URL(s, url).host; } catch { return "rel"; } }))),
+            seg0: segs[0]?.slice(0, 90),
+            uriAttrs: uris.slice(0, 4).map((u) => u.slice(0, 90)),
+            keyLines: lines.filter((l) => l.startsWith("#EXT-X-KEY") || l.startsWith("#EXT-X-MAP") || l.startsWith("#EXT-X-SESSION")).map((l) => l.slice(0, 120)),
+          });
+        } catch (e) {
+          probes.push({ name, error: String(e instanceof Error ? e.message : e).slice(0, 70) });
+        }
+      }
+      outHls.probes = probes;
+    } catch (e) {
+      outHls.error = String(e instanceof Error ? e.message : e).slice(0, 100);
+    }
+    out.hlsx = outHls;
+  }
+
   if (parts.includes("sc")) {
     const UA =
       "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
