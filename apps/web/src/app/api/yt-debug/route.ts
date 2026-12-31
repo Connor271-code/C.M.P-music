@@ -278,6 +278,78 @@ export async function GET(req: Request) {
     }
   }
 
+  if (parts.includes("dl")) {
+    const watch = `https://www.youtube.com/watch?v=${videoId}`;
+    const UA =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const probe = async (name: string, url: string, init?: RequestInit) => {
+      const t0 = Date.now();
+      try {
+        const res = await fetch(url, {
+          ...init,
+          headers: { "User-Agent": UA, ...(init?.headers ?? {}) },
+          signal: AbortSignal.timeout(10000),
+          cache: "no-store",
+        });
+        const text = await res.text();
+        return { name, status: res.status, ms: Date.now() - t0, len: text.length, body: text.replace(/\s+/g, " ").slice(0, 180) };
+      } catch (e) {
+        return { name, ms: Date.now() - t0, error: String(e instanceof Error ? e.message : e).slice(0, 70) };
+      }
+    };
+    const form = (o: Record<string, string>) => new URLSearchParams(o).toString();
+    const resArr = await Promise.all([
+      probe("y2mate-analyze", "https://www.y2mate.com/mates/analyzeV2/ajax", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Origin: "https://www.y2mate.com", Referer: "https://www.y2mate.com/en" },
+        body: form({ k_query: watch, k_page: "home", hl: "en", q_auto: "0" }),
+      }),
+      probe("y2mate-nu", "https://y2mate.nu/mates/analyzeV2/ajax", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
+        body: form({ k_query: watch, k_page: "home", hl: "en", q_auto: "0" }),
+      }),
+      probe("yt1s-search", "https://yt1s.com/api/ajaxSearch/index", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Origin: "https://yt1s.com", Referer: "https://yt1s.com/en" },
+        body: form({ q: watch, vt: "mp3" }),
+      }),
+      probe("yt5s-search", "https://yt5s.io/api/ajaxSearch", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Origin: "https://yt5s.io", Referer: "https://yt5s.io/en" },
+        body: form({ q: watch, vt: "mp3" }),
+      }),
+      probe("ssvid-search", "https://ssvid.net/api/ajax/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Origin: "https://ssvid.net", Referer: "https://ssvid.net/en" },
+        body: form({ query: watch, vt: "mp3" }),
+      }),
+      probe("mp3youtube-search", "https://mp3youtube.cc/api/ajax/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest" },
+        body: form({ query: watch, vt: "mp3" }),
+      }),
+      probe("loader-to", `https://loader.to/ajax/download.php?format=mp3&url=${encodeURIComponent(watch)}`, {
+        headers: { Accept: "application/json" },
+      }),
+      probe("cnvmp3", "https://cnvmp3.com/fetch.php", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded", "X-Requested-With": "XMLHttpRequest", Origin: "https://cnvmp3.com", Referer: "https://cnvmp3.com/" },
+        body: form({ video_id: watch, format: "mp3" }),
+      }),
+      probe("vevioz", `https://api.vevioz.com/api/button/mp3/${videoId}`),
+      probe("cobalt-old", "https://co.wuk.sh/api/json", {
+        method: "POST",
+        headers: { Accept: "application/json", "Content-Type": "application/json" },
+        body: JSON.stringify({ url: watch, isAudioOnly: true }),
+      }),
+      probe("soundcloud-home", "https://soundcloud.com/"),
+      probe("soundcloud-api", "https://api-v2.soundcloud.com/search/tracks?q=test&limit=1"),
+      probe("vk-audio-search", `https://m.vk.com/audio?act=search&q=${encodeURIComponent("miyagi kosandra")}`),
+    ]);
+    out.dl = resArr;
+  }
+
   if (parts.includes("embed")) {
     const variants: Array<[string, string]> = [
       ["www-embed", `https://www.youtube.com/embed/${videoId}`],
