@@ -29,7 +29,7 @@ export function SplashScreen() {
       <img
         src="/splash-hero.png"
         alt="C.M.P Music"
-        className={`absolute inset-0 h-full w-full object-cover object-[50%_38%] transition-transform duration-[6000ms] ease-out ${phase === "hold" || phase === "fade" ? "scale-110" : "scale-100"}`}
+        className={`absolute inset-0 h-full w-full object-cover object-[50%_38%] transition-transform duration-[6000ms] ease-out ${phase === "fade" ? "scale-110" : "scale-100"}`}
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,4,2,0.14)_0%,rgba(5,4,2,0.40)_54%,rgba(5,4,2,0.93)_100%)]" />
 
