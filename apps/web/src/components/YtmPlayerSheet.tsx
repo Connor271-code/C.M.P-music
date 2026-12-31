@@ -271,7 +271,12 @@ export function YtmPlayerSheet({
 
         <div className="mt-3 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pb-4 md:mt-6 md:grid md:grid-cols-[minmax(290px,400px)_1fr] md:items-start md:gap-8 md:overflow-hidden">
           <div className="mx-auto flex w-full max-w-[360px] shrink-0 flex-col items-center justify-center md:max-w-[400px]">
-            <div className="aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-[#d4af6a]/40 bg-[#141009] shadow-[0_24px_65px_rgba(0,0,0,0.8)] sm:max-w-[320px] md:max-w-[380px]">
+            <button
+              type="button"
+              onClick={onTogglePlay}
+              aria-label={isPlaying ? "Пауза" : "Играть"}
+              className="group relative block cursor-pointer overflow-hidden text-left aspect-square w-full max-w-[260px] overflow-hidden rounded-2xl border border-[#d4af6a]/40 bg-[#141009] shadow-[0_24px_65px_rgba(0,0,0,0.8)] sm:max-w-[320px] md:max-w-[380px]"
+            >
               {track.coverUrl ? (
                 <img
                   src={track.coverUrl}
@@ -283,23 +288,35 @@ export function YtmPlayerSheet({
                   ♪
                 </div>
               )}
-            </div>
+            <span
+                className={`pointer-events-none absolute inset-0 flex items-center justify-center bg-black/30 transition-opacity ${
+                  isPlaying ? "opacity-0 group-hover:opacity-100 group-active:opacity-100" : "opacity-100"
+                }`}
+              >
+                <span className="flex h-16 w-16 items-center justify-center rounded-full border border-[#fae8b8]/60 bg-black/65 text-2xl text-[#fae8b8] shadow-lg backdrop-blur-sm">
+                  {isPlaying ? "❚❚" : "▶"}
+                </span>
+              </span>
+            </button>
 
             <div className="mt-4 flex w-full max-w-[380px] items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="truncate text-lg font-bold text-[#fff7df] md:text-xl">
                   {track.title}
                 </h2>
+                <div className="mt-1 flex flex-wrap items-center gap-2">
+                <span className="truncate text-xs text-[#d7c69d]">{track.artist}</span>
                 <button
                   type="button"
                   onClick={() => {
                     onClose();
                     onOpenArtist(track.artist);
                   }}
-                  className="mt-0.5 max-w-full truncate text-xs text-[#b7a582] hover:text-[#fae8b8] md:text-sm"
+                  className="shrink-0 rounded-full border border-[#d4af6a]/45 bg-[#1b150b] px-3 py-1 text-[11px] font-medium text-[#fae8b8] transition hover:border-[#fae8b8] active:scale-95"
                 >
-                  {track.artist}
+                  Профиль
                 </button>
+              </div>
               </div>
 
               <button
