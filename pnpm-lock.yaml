@@ -231,7 +231,11 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
-  packages/player-core: {}
+  packages/player-core:
+    dependencies:
+      hls.js:
+        specifier: ^1.7.5
+        version: 1.7.5
 
 packages:
 
@@ -841,6 +845,9 @@ packages:
 
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
+
+  hls.js@1.7.5:
+    resolution: {integrity: sha512-QeE7+eC4fQ5LoeUbfg86tf6M5Nr9LMPMtRCRN42SsKM7AAKGjNULFFlWfKlNZDtBbFBmwQ8VM/pKIcx7TvNE5g==}
 
   iceberg-js@0.8.1:
     resolution: {integrity: sha512-1dhVQZXhcHje7798IVM+xoo/1ZdVfzOMIc8/rgVSijRK38EDqOJoGula9N/8ZI5RD8QTxNQtK/Gozpr+qUqRRA==}
@@ -1467,6 +1474,8 @@ snapshots:
   fflate@0.8.4: {}
 
   graceful-fs@4.2.12: {}
+
+  hls.js@1.7.5: {}
 
   iceberg-js@0.8.1: {}
 

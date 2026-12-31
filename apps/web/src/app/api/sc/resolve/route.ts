@@ -1,0 +1,162 @@
+import { NextResponse } from "next/server";
+import { searchSoundCloudTracks, type ScTrack } from "@/lib/soundcloud";
+
+export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+export const maxDuration = 30;
+
+function normalize(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/ё/g, "е")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+const SPAM_STRONG =
+  /\b(remix|rmx|slowed|reverb|sped up|speed up|nightcore|8d|bass boosted|bass boost|mashup|cover|karaoke|instrumental|minus|минус|караоке|remake|ремикс|перепев|reaction|reupload|залив|перезалив|traducao|translation|tribute|best tracks|best of|top \d+|compilation|playlist|сборник|mixtape|teaser|тизер|shorts|loop|meme|phonk|tiktok|parody|пародия|acapella|акапелла|a cappella|demo|preview|snippet|version|версия|edit|flip|bootleg|mashup|megamix|dj mix|mix)\b/i;
+
+const SPAM_MEDIA =
+  /\b(official )?(music )?video\b|\bclip\b|\bклип\b|\bmv\b|\blive\b|\bconcert\b|\bконцерт\b|\bвыступление\b|\blyrics?\b|\bтекст\b|\bкараоке\b/i;
+
+function scoreTrack(
+  t: ScTrack,
+  artist: string,
+  songTitle: string,
+  targetDurationSec: number,
+): number {
+  const rawTitle = t.title ?? "";
+  const title = normalize(rawTitle);
+  const user = normalize(t.user?.username ?? "");
+  const pubArtist = normalize(t.publisher_metadata?.artist ?? "");
+  const album = normalize(t.publisher_metadata?.album_title ?? "");
+  const a = normalize(artist);
+  const s = normalize(songTitle);
+
+  let score = 0;
+
+  // Совпадение названия
+  if (s) {
+    if (title === s) {
+      score += 100;
+    } else if (title.includes(s)) {
+      score += 70;
+    } else {
+      const sTokens = s.split(" ").filter((x) => x.length >= 3);
+      if (sTokens.length > 0) {
+        const tTokens = title.split(" ");
+        const hits = sTokens.filter((tok) =>
+          tTokens.some((x) => x === tok || x.startsWith(tok) || tok.startsWith(x)),
+        ).length;
+        score += Math.round((50 * hits) / sTokens.length) - 25;
+      }
+    }
+  }
+
+  // Совпадение исполнителя: ник загрузчика, издатель или название
+  if (a) {
+    const userMatch = Boolean(user) && (user === a || user.includes(a) || a.includes(user));
+    const pubMatch = Boolean(pubArtist) && (pubArtist === a || pubArtist.includes(a) || a.includes(pubArtist));
+    const titleMatch = title.includes(a);
+    const aTokens = a.split(" ").filter((x) => x.length >= 2);
+    const haystack = `${user} ${pubArtist} ${title} ${album}`;
+    const hits = aTokens.filter((tok) => haystack.includes(tok)).length;
+    if (userMatch || pubMatch) score += 70;
+    else if (titleMatch) score += 45;
+    else if (aTokens.length > 0 && hits === aTokens.length) score += 25;
+    else if (hits > 0) score += 5;
+    else score -= 40;
+  }
+
+  // Длительность: главный ориентир против ремиксов/обрезок
+  const dur = Number(t.full_duration ?? t.duration ?? 0) / 1000;
+  if (targetDurationSec > 30 && dur > 0) {
+    const diff = Math.abs(dur - targetDurationSec);
+    if (diff <= 2) score += 120;
+    else if (diff <= 5) score += 80;
+    else if (diff <= 12) score += 20;
+    else if (diff > 25) score -= 150;
+  }
+
+  // Лишние «шумные» слова в названии, которых нет в исходном запросе
+  const target = normalize(`${artist} ${songTitle}`);
+  const titleLower = rawTitle.toLowerCase();
+  if (SPAM_STRONG.test(titleLower) && !SPAM_STRONG.test(target)) score -= 180;
+  if (SPAM_MEDIA.test(titleLower) && !SPAM_MEDIA.test(target)) score -= 110;
+
+  if (t.streamable === false || t.access === "blocked") score -= 400;
+  if (t.user?.verified) score += 15;
+  if (typeof t.playback_count === "number" && t.playback_count > 0) {
+    score += Math.min(10, Math.log10(t.playback_count + 1) * 2);
+  }
+
+  return score;
+}
+
+export async function GET(req: Request) {
+  const { searchParams } = new URL(req.url);
+  const q = (searchParams.get("q") ?? "").trim();
+  const artist = (searchParams.get("artist") ?? "").trim();
+  const title = (searchParams.get("title") ?? "").trim();
+  const durationSec = Math.max(0, Math.round(Number(searchParams.get("durationSec") ?? "0") || 0));
+
+  const fallback = [artist, title].filter(Boolean).join(" ").trim() || q;
+  if (!fallback) return NextResponse.json({ found: false, reason: "empty_query" });
+
+  const queries = [fallback];
+  if (q && normalize(q) !== normalize(fallback)) queries.push(q);
+  if (title && artist && normalize(artist).length >= 3) {
+    const alt = `${title} ${artist}`;
+    if (!queries.some((x) => normalize(x) === normalize(alt))) queries.push(alt);
+  }
+
+  try {
+    const settled = await Promise.allSettled(
+      queries.map((query) => searchSoundCloudTracks(query, 20)),
+    );
+    const seen = new Set<number>();
+    const candidates: ScTrack[] = [];
+    for (const result of settled) {
+      if (result.status !== "fulfilled") continue;
+      for (const t of result.value) {
+        if (!t.id || seen.has(t.id)) continue;
+        seen.add(t.id);
+        candidates.push(t);
+      }
+    }
+
+    let best: ScTrack | null = null;
+    let bestScore = -Infinity;
+    for (const c of candidates) {
+      const sc = scoreTrack(c, artist, title || fallback, durationSec);
+      if (sc > bestScore) {
+        best = c;
+        bestScore = sc;
+      }
+    }
+
+    if (!best || bestScore < 65) {
+      return NextResponse.json({
+        found: false,
+        reason: "no_match",
+        candidates: candidates.length,
+        bestScore: Number.isFinite(bestScore) ? bestScore : null,
+      });
+    }
+
+    return NextResponse.json({
+      found: true,
+      id: best.id,
+      title: best.title ?? "",
+      user: best.user?.username ?? "",
+      durationSec: Math.round(Number(best.full_duration ?? best.duration ?? 0) / 1000),
+      score: bestScore,
+      streamUrl: `/api/sc/playlist?id=${best.id}`,
+    });
+  } catch (err) {
+    return NextResponse.json({
+      found: false,
+      reason: err instanceof Error ? err.message.slice(0, 160) : "sc_error",
+    });
+  }
+}
