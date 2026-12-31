@@ -360,6 +360,19 @@ export default function HomePage() {
   const [addingLink, setAddingLink] = useState(false);
   const [externalUrl, setExternalUrl] = useState("");
   const [externalTitle, setExternalTitle] = useState("");
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  useEffect(() => {
+    const onOpen = () => setProfileModalOpen(true);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setProfileModalOpen(false);
+    };
+    window.addEventListener("cmp:open-profile", onOpen);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("cmp:open-profile", onOpen);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, []);
   const [friendName, setFriendName] = useState("");
   const [friendArtist, setFriendArtist] = useState("");
   const [playCounts, setPlayCounts] = useState<Record<string, number>>({});
@@ -2067,7 +2080,30 @@ export default function HomePage() {
       )}
 
       <div className="mx-auto grid w-full max-w-none flex-1 lg:grid-cols-[360px_1fr]">
-        <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-transparent p-5 lg:border-r lg:border-b-0">
+        {profileModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Профиль"
+          onClick={() => setProfileModalOpen(false)}
+          className="fixed inset-0 z-[9200] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#d4af6a]/35 bg-[#120e07]/95 p-5 shadow-2xl"
+          >
+            <div className="mb-4 flex items-center justify-between border-b border-[#d4af6a]/20 pb-3">
+              <span className="text-sm font-bold tracking-wide text-[#fae8b8]">Личный профиль</span>
+              <button
+                type="button"
+                onClick={() => setProfileModalOpen(false)}
+                aria-label="Закрыть профиль"
+                className="flex h-8 w-8 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#1b150b] text-xs text-[#fae8b8] transition hover:border-[#fae8b8]"
+              >
+                ✕
+              </button>
+            </div>
+            <aside className="flex flex-col gap-6 border-b border-[#d4af6a]/20 bg-transparent p-5 lg:border-r lg:border-b-0">
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-xl font-bold text-[#fae8b8]">{profile.name}</h2>
@@ -2256,6 +2292,9 @@ export default function HomePage() {
             )}
           </div>
         </aside>
+          </div>
+        </div>
+      )}
 
         {view === "home" ? (
           <main className="flex flex-col bg-transparent">
