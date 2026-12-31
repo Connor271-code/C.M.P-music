@@ -2,7 +2,7 @@
 import { DeepSearchModal } from "../components/DeepSearchModal";
 import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback,  useEffect, useMemo, useRef, useState  } from "react";
 import { parseBlob, selectCover } from "music-metadata";
 import {
   findActiveLyricIndex,
