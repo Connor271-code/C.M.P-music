@@ -610,3 +610,17 @@ img[src*="splash-hero"].cmp-splash-chest {
   }
 }
 /* CMP-SPLASH-MOTION-END */
+
+/* CMP-FOCUS-CLEAN */
+button:focus:not(:focus-visible),
+a:focus:not(:focus-visible),
+[role="button"]:focus:not(:focus-visible) {
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid rgba(245, 215, 127, 0.75);
+  outline-offset: 2px;
+}

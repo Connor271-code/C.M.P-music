@@ -309,8 +309,9 @@ export function YtmPlayerSheet({
                 <button
                   type="button"
                   onClick={() => {
-                    onClose();
-                    onOpenArtist(track.artist);
+                    const targetArtist = track.artist.trim();
+                    onOpenArtist(targetArtist);
+                    requestAnimationFrame(() => onClose());
                   }}
                   className="shrink-0 rounded-full border border-[#d4af6a]/45 bg-[#1b150b] px-3 py-1 text-[11px] font-medium text-[#fae8b8] transition hover:border-[#fae8b8] active:scale-95"
                 >
