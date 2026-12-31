@@ -518,26 +518,21 @@ body > * {
 
 /* CMP-SPLASH-MOTION-START */
 img[src*="splash-hero"] {
-  will-change: transform, opacity;
-  transform-origin: 50% 45%;
-  animation: cmpSplashRevealBreath 5.2s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
+  will-change: transform;
+  transform-origin: 50% 82%;
+  animation: cmpSplashChestBreath 3.4s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
 }
 
-@keyframes cmpSplashRevealBreath {
-  0% {
-    opacity: 0.72;
-    transform: scale(1.07);
-    filter: saturate(0.92) contrast(1.04);
-  }
-  45% {
-    opacity: 1;
-    transform: scale(1.015);
-    filter: saturate(1.06) contrast(1.05);
-  }
+@keyframes cmpSplashChestBreath {
+  0%,
   100% {
-    opacity: 1;
-    transform: scale(1.0);
-    filter: saturate(1.04) contrast(1.04);
+    transform: translate3d(0, 0px, 0) scale(1.01, 1.0);
+  }
+  42% {
+    transform: translate3d(0, -5px, 0) scale(1.022, 1.036);
+  }
+  58% {
+    transform: translate3d(0, -4px, 0) scale(1.02, 1.03);
   }
 }
 /* CMP-SPLASH-MOTION-END */
