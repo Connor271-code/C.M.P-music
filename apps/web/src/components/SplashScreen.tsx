@@ -31,11 +31,6 @@ export function SplashScreen() {
         alt="C.M.P Music"
         className="absolute inset-0 h-full w-full object-cover object-[50%_38%] transition-transform duration-[6000ms] ease-out"
       />
-      <img
-        src="/splash-hero.png"
-        alt="C.M.P Music"
-        className="absolute inset-0 h-full w-full object-cover object-[50%_38%] transition-transform duration-[6000ms] ease-out cmp-splash-chest" aria-hidden="true"
-      />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,4,2,0.14)_0%,rgba(5,4,2,0.40)_54%,rgba(5,4,2,0.93)_100%)]" />
 
       <div className="relative z-10 flex flex-col items-center px-6 text-center">

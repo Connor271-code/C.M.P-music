@@ -2079,7 +2079,7 @@ export default function HomePage() {
         </div>
       )}
 
-      <div className="mx-auto grid w-full max-w-none flex-1 lg:grid-cols-[360px_1fr]">
+      <div className="mx-auto grid w-full max-w-none flex-1 grid-cols-1">
         {profileModalOpen && (
         <div
           role="dialog"
@@ -2297,7 +2297,7 @@ export default function HomePage() {
       )}
 
         {view === "home" ? (
-          <main className="flex flex-col bg-transparent">
+          <main className="col-span-full flex w-full min-w-0 flex-col bg-transparent">
             <section className="border-b border-[#d4af6a]/20 p-5">
               <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">Послушать еще раз</h2>
               <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 xl:grid-cols-5">
