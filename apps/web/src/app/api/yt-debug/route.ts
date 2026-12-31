@@ -347,41 +347,89 @@ export async function GET(req: Request) {
           }
         }
         scOut.search = searchOut;
-        if (firstTrackId) {
-          const r = await fetch(
-            `https://api-v2.soundcloud.com/tracks/${firstTrackId}/streams?client_id=${clientId}`,
+        const tid = Number(searchParams.get("tid") ?? 0) || firstTrackId;
+        if (tid) {
+          scOut.tid = tid;
+          const trackRes = await fetch(
+            `https://api-v2.soundcloud.com/tracks/${tid}?client_id=${clientId}`,
             { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000), cache: "no-store" },
           );
-          const text = await r.text();
+          const trackText = await trackRes.text();
+          let ta = "";
           try {
-            const j = JSON.parse(text) as {
-              hls?: { url?: string };
-              progressive?: Array<{ url?: string; quality?: string; format?: { protocol?: string; mime_type?: string } }>;
+            const tj = JSON.parse(trackText) as {
+              track_authorization?: string;
+              streamable?: boolean;
+              access?: string;
+              policy?: string;
+              genre?: string;
+              duration?: number;
+              label_name?: string;
             };
-            const prog = j.progressive ?? [];
-            let progCheck = "";
-            let hlsCheck = "";
-            if (prog[0]?.url) progCheck = await checkAudioUrl(prog[0].url);
-            if (j.hls?.url) {
-              try {
-                const mr = await fetch(j.hls.url, { signal: AbortSignal.timeout(9000), cache: "no-store" });
-                const mt = await mr.text();
-                hlsCheck = `${mr.status}:${mt.slice(0, 40).replace(/\s+/g, " ")}`;
-              } catch (e) {
-                hlsCheck = `err:${String(e).slice(0, 40)}`;
-              }
-            }
-            scOut.streams = {
-              status: r.status,
-              hls: j.hls?.url ? j.hls.url.slice(0, 60) : "",
-              hlsCheck,
-              progressive: prog.length,
-              progCheck,
-              prog0: prog[0]?.url ? `${prog[0].quality}:${prog[0].format?.mime_type}:${prog[0].url.slice(0, 60)}` : "",
+            ta = tj.track_authorization ?? "";
+            scOut.track = {
+              status: trackRes.status,
+              streamable: tj.streamable,
+              access: tj.access,
+              policy: tj.policy,
+              genre: tj.genre,
+              dur: tj.duration,
+              label: tj.label_name,
+              hasAuth: Boolean(ta),
             };
           } catch {
-            scOut.streams = { status: r.status, body: text.slice(0, 120) };
+            scOut.track = { status: trackRes.status, body: trackText.slice(0, 120) };
           }
+          const probeJson = async (name: string, url: string) => {
+            try {
+              const r = await fetch(url, {
+                headers: { Accept: "application/json" },
+                signal: AbortSignal.timeout(9000),
+                cache: "no-store",
+              });
+              const text = await r.text();
+              if (!r.ok) return { name, status: r.status, body: text.slice(0, 80) };
+              const j = JSON.parse(text) as {
+                url?: string;
+                hls?: { url?: string };
+                progressive?: Array<{ url?: string; quality?: string; format?: { protocol?: string; mime_type?: string } }>;
+                transcodings?: Array<{ url?: string; format?: { protocol?: string; mime_type?: string }; quality?: string; snipped?: boolean }>;
+              };
+              const prog = j.progressive ?? [];
+              let progCheck = "";
+              let hlsCheck = "";
+              if (prog[0]?.url) progCheck = await checkAudioUrl(prog[0].url);
+              const hlsUrl = j.hls?.url ?? j.url ?? "";
+              if (hlsUrl) {
+                try {
+                  const mr = await fetch(hlsUrl, { signal: AbortSignal.timeout(9000), cache: "no-store" });
+                  const mt = await mr.text();
+                  hlsCheck = `${mr.status}:${mt.slice(0, 50).replace(/\s+/g, " ")}`;
+                } catch (e) {
+                  hlsCheck = `err:${String(e).slice(0, 40)}`;
+                }
+              }
+              return {
+                name,
+                status: r.status,
+                hls: hlsUrl ? hlsUrl.slice(0, 70) : "",
+                hlsCheck,
+                progressive: prog.length,
+                progCheck,
+                prog0: prog[0]?.url ? `${prog[0].quality}:${prog[0].format?.mime_type}:${prog[0].url.slice(0, 70)}` : "",
+                transcodings: (j.transcodings ?? []).map((t) => `${t.format?.protocol}:${t.format?.mime_type}:${t.quality}:snipped=${t.snipped}`),
+              };
+            } catch (e) {
+              return { name, error: String(e instanceof Error ? e.message : e).slice(0, 70) };
+            }
+          };
+          const enc = encodeURIComponent(ta);
+          scOut.streams = await Promise.all([
+            probeJson("streams-plain", `https://api-v2.soundcloud.com/tracks/${tid}/streams?client_id=${clientId}`),
+            probeJson("streams-auth", `https://api-v2.soundcloud.com/tracks/${tid}/streams?client_id=${clientId}&track_authorization=${enc}`),
+            probeJson("media-hls", `https://api-v2.soundcloud.com/media/soundcloud:tracks:${tid}/${enc}/stream/hls?client_id=${clientId}`),
+            probeJson("media-prog", `https://api-v2.soundcloud.com/media/soundcloud:tracks:${tid}/${enc}/stream/progressive?client_id=${clientId}`),
+          ]);
         }
       }
     } catch (e) {
