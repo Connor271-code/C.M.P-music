@@ -278,6 +278,143 @@ export async function GET(req: Request) {
     }
   }
 
+  if (parts.includes("sc")) {
+    const UA =
+      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+    const scOut: Record<string, unknown> = {};
+    try {
+      const home = await fetch("https://soundcloud.com/", {
+        headers: { "User-Agent": UA, "Accept-Language": "en-US,en;q=0.9" },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      });
+      const html = await home.text();
+      const assets = Array.from(new Set(html.match(/https:\/\/a-v2\.sndcdn\.com\/assets\/[^"'\s]+\.js/g) ?? [])).slice(0, 25);
+      scOut.assets = assets.length;
+      let clientId = "";
+      await Promise.all(
+        assets.map(async (a) => {
+          if (clientId) return;
+          try {
+            const js = await (await fetch(a, { signal: AbortSignal.timeout(8000), cache: "no-store" })).text();
+            const m = js.match(/client_id\s*[:=]\s*"([A-Za-z0-9]{24,})"/);
+            if (m) clientId = m[1];
+          } catch {
+            // ignore
+          }
+        }),
+      );
+      scOut.clientId = clientId ? `found:${clientId.slice(0, 4)}...len${clientId.length}` : "not_found";
+      if (clientId) {
+        const queries = ["Miyagi Kosandra", "Макс Корж Горы по колено", "Инстасамка За деньги", "Toxi$ ЗНАК", "ЛСП Bullet"];
+        const searchOut: unknown[] = [];
+        let firstTrackId = 0;
+        for (const q of queries) {
+          try {
+            const r = await fetch(
+              `https://api-v2.soundcloud.com/search/tracks?q=${encodeURIComponent(q)}&client_id=${clientId}&limit=5&app_locale=en`,
+              { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000), cache: "no-store" },
+            );
+            const text = await r.text();
+            if (!r.ok) {
+              searchOut.push({ q, status: r.status, body: text.slice(0, 100) });
+              continue;
+            }
+            const j = JSON.parse(text) as {
+              collection?: Array<{
+                id?: number;
+                title?: string;
+                user?: { username?: string };
+                duration?: number;
+                full_duration?: number;
+                streamable?: boolean;
+                access?: string;
+                permalink_url?: string;
+              }>;
+            };
+            const items = (j.collection ?? []).map((t) => ({
+              id: t.id,
+              title: t.title?.slice(0, 50),
+              user: t.user?.username,
+              dur: Math.round((t.full_duration ?? t.duration ?? 0) / 1000),
+              access: t.access,
+              streamable: t.streamable,
+            }));
+            if (!firstTrackId && items[0]?.id) firstTrackId = items[0].id;
+            searchOut.push({ q, count: items.length, items: items.slice(0, 3) });
+          } catch (e) {
+            searchOut.push({ q, error: String(e instanceof Error ? e.message : e).slice(0, 60) });
+          }
+        }
+        scOut.search = searchOut;
+        if (firstTrackId) {
+          const r = await fetch(
+            `https://api-v2.soundcloud.com/tracks/${firstTrackId}/streams?client_id=${clientId}`,
+            { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(9000), cache: "no-store" },
+          );
+          const text = await r.text();
+          try {
+            const j = JSON.parse(text) as {
+              hls?: { url?: string };
+              progressive?: Array<{ url?: string; quality?: string; format?: { protocol?: string; mime_type?: string } }>;
+            };
+            const prog = j.progressive ?? [];
+            let progCheck = "";
+            let hlsCheck = "";
+            if (prog[0]?.url) progCheck = await checkAudioUrl(prog[0].url);
+            if (j.hls?.url) {
+              try {
+                const mr = await fetch(j.hls.url, { signal: AbortSignal.timeout(9000), cache: "no-store" });
+                const mt = await mr.text();
+                hlsCheck = `${mr.status}:${mt.slice(0, 40).replace(/\s+/g, " ")}`;
+              } catch (e) {
+                hlsCheck = `err:${String(e).slice(0, 40)}`;
+              }
+            }
+            scOut.streams = {
+              status: r.status,
+              hls: j.hls?.url ? j.hls.url.slice(0, 60) : "",
+              hlsCheck,
+              progressive: prog.length,
+              progCheck,
+              prog0: prog[0]?.url ? `${prog[0].quality}:${prog[0].format?.mime_type}:${prog[0].url.slice(0, 60)}` : "",
+            };
+          } catch {
+            scOut.streams = { status: r.status, body: text.slice(0, 120) };
+          }
+        }
+      }
+    } catch (e) {
+      scOut.error = String(e instanceof Error ? e.message : e).slice(0, 80);
+    }
+    out.sc = scOut;
+  }
+
+  if (parts.includes("vk")) {
+    try {
+      const r = await fetch(`https://m.vk.com/audio?act=search&q=${encodeURIComponent("miyagi kosandra")}`, {
+        headers: {
+          "User-Agent": "Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+          "Accept-Language": "ru-RU,ru;q=0.9",
+        },
+        signal: AbortSignal.timeout(10000),
+        cache: "no-store",
+      });
+      const html = await r.text();
+      const title = html.match(/<title>([^<]*)<\/title>/)?.[1] ?? "";
+      out.vk = {
+        status: r.status,
+        len: html.length,
+        title,
+        hasLoginForm: /login/i.test(html),
+        hasAudio: /audio_play|audio_item|audios/i.test(html),
+        snippet: html.replace(/\s+/g, " ").slice(0, 200),
+      };
+    } catch (e) {
+      out.vk = { error: String(e instanceof Error ? e.message : e).slice(0, 80) };
+    }
+  }
+
   if (parts.includes("dl")) {
     const watch = `https://www.youtube.com/watch?v=${videoId}`;
     const UA =
