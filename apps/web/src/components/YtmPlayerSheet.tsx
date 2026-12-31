@@ -160,9 +160,79 @@ export function YtmPlayerSheet({
   const safeDur = Math.max(durationMs || track.durationMs || 1000, 1000);
   const clampedPos = Math.min(Math.max(positionMs, 0), safeDur);
 
+  let touchStartY = 0;
+  let touchStartX = 0;
+  let touchStartAt = 0;
+  let touchDeltaY = 0;
+  let touchActive = false;
+
+  const hasScrolledParent = (target: EventTarget | null, stopEl: HTMLElement) => {
+    let el = target instanceof HTMLElement ? target : null;
+    while (el && el !== stopEl) {
+      if (el.scrollTop > 2 && el.scrollHeight > el.clientHeight + 2) {
+        return true;
+      }
+      el = el.parentElement;
+    }
+    return false;
+  };
+
+  const handleSheetTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (e.touches.length !== 1) return;
+    const target = e.target as HTMLElement | null;
+    if (target?.closest("input, textarea, select, [role='slider']")) return;
+    if (hasScrolledParent(e.target, e.currentTarget)) return;
+    touchStartY = e.touches[0].clientY;
+    touchStartX = e.touches[0].clientX;
+    touchStartAt = Date.now();
+    touchDeltaY = 0;
+    touchActive = true;
+    e.currentTarget.style.transition = "none";
+  };
+
+  const handleSheetTouchMove = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchActive || e.touches.length !== 1) return;
+    const dy = e.touches[0].clientY - touchStartY;
+    const dx = Math.abs(e.touches[0].clientX - touchStartX);
+    if (dy <= 0 || (dy < 16 && dx > dy)) {
+      touchDeltaY = 0;
+      e.currentTarget.style.transform = "";
+      return;
+    }
+    if (hasScrolledParent(e.target, e.currentTarget)) {
+      touchActive = false;
+      touchDeltaY = 0;
+      e.currentTarget.style.transform = "";
+      return;
+    }
+    touchDeltaY = dy;
+    e.currentTarget.style.transform = `translate3d(0, ${Math.min(dy, 360)}px, 0)`;
+  };
+
+  const handleSheetTouchEnd = (e: React.TouchEvent<HTMLDivElement>) => {
+    if (!touchActive) return;
+    touchActive = false;
+    const el = e.currentTarget;
+    const elapsed = Date.now() - touchStartAt;
+    const shouldClose = touchDeltaY > 95 || (touchDeltaY > 50 && elapsed < 260);
+    el.style.transition = "transform 180ms ease-out";
+    if (shouldClose) {
+      el.style.transform = "translate3d(0, 100%, 0)";
+      touchDeltaY = 0;
+      onClose();
+      return;
+    }
+    touchDeltaY = 0;
+    el.style.transform = "";
+  };
+
   return createPortal(
     <div
-      style={{ position: "fixed", inset: 0, zIndex: 9500 }}
+      onTouchStart={handleSheetTouchStart}
+      onTouchMove={handleSheetTouchMove}
+      onTouchEnd={handleSheetTouchEnd}
+      onTouchCancel={handleSheetTouchEnd}
+      style={{ position: "fixed", inset: 0, zIndex: 9500, willChange: "transform" }}
       className="flex flex-col overflow-hidden bg-[#070503] text-[#f4eee2]"
     >
       {track.coverUrl && (
