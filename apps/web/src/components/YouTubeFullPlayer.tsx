@@ -3,13 +3,10 @@
 import { useEffect, useRef } from "react";
 
 interface YtPlayerInstance {
-  loadVideoById: (videoId: string) => void;
   playVideo: () => void;
   pauseVideo: () => void;
   seekTo: (seconds: number, allowSeekAhead: boolean) => void;
   setVolume: (vol: number) => void;
-  mute: () => void;
-  unMute: () => void;
   getCurrentTime: () => number;
   getDuration: () => number;
   destroy: () => void;
@@ -85,77 +82,34 @@ export function YouTubeFullPlayer({
 }: Props) {
   const hostRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<YtPlayerInstance | null>(null);
-  const readyRef = useRef(false);
-  const activeVideoRef = useRef(videoId);
   const playingRef = useRef(false);
-  const wantPlayRef = useRef(true);
-  const endedFiredForRef = useRef("");
-
-  const onProgressRef = useRef(onProgress);
-  const onEndedRef = useRef(onEnded);
-  const onFallbackRef = useRef(onFallback);
-  const volumeRef = useRef(volume);
-
-  onProgressRef.current = onProgress;
-  onEndedRef.current = onEnded;
-  onFallbackRef.current = onFallback;
-  volumeRef.current = volume;
 
   useEffect(() => {
     let cancelled = false;
     let timer: number | undefined;
 
     void loadYtApiWithTimeout(3500).then((YT) => {
-      if (!YT) {
-        onFallbackRef.current();
-        return;
-      }
+      if (!YT) { onFallback(); return; }
       if (cancelled || !hostRef.current) return;
       hostRef.current.innerHTML = "";
       const mount = document.createElement("div");
       hostRef.current.appendChild(mount);
 
       const player = new YT.Player(mount, {
-        videoId: activeVideoRef.current,
+        videoId,
         width: "100%",
         height: "100%",
-        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1, origin: window.location.origin },
+        playerVars: { autoplay: 1, playsinline: 1, rel: 0, modestbranding: 1 },
         events: {
           onReady: (e) => {
-            readyRef.current = true;
-            e.target.setVolume(Math.round(volumeRef.current * 100));
-            if (activeVideoRef.current) {
-              e.target.loadVideoById(activeVideoRef.current);
-              e.target.playVideo();
-            }
+            e.target.setVolume(Math.round(volume * 100));
+            e.target.playVideo();
           },
           onStateChange: (e) => {
-            if (e.data === 1) {
-              playingRef.current = true;
-              if ("mediaSession" in navigator) {
-                navigator.mediaSession.playbackState = "playing";
-              }
-            } else if (e.data === 2) {
-              playingRef.current = false;
-              if (document.hidden && wantPlayRef.current) {
-                window.setTimeout(() => {
-                  if (wantPlayRef.current) {
-                    instanceRef.current?.playVideo?.();
-                  }
-                }, 120);
-              } else if ("mediaSession" in navigator) {
-                navigator.mediaSession.playbackState = "paused";
-              }
-            } else if (e.data === 0) {
-              playingRef.current = false;
-              const cur = activeVideoRef.current;
-              if (cur && endedFiredForRef.current !== cur) {
-                endedFiredForRef.current = cur;
-                onEndedRef.current();
-              }
-            }
+            playingRef.current = e.data === 1;
+            if (e.data === 0) onEnded();
           },
-          onError: () => onFallbackRef.current(),
+          onError: () => onFallback(),
         },
       });
       instanceRef.current = player;
@@ -163,41 +117,18 @@ export function YouTubeFullPlayer({
       timer = window.setInterval(() => {
         const p = instanceRef.current;
         if (!p || typeof p.getCurrentTime !== "function") return;
-        const posSec = p.getCurrentTime() || 0;
-        const durSec = p.getDuration() || 0;
-        onProgressRef.current(
-          Math.floor(posSec * 1000),
-          Math.floor(durSec * 1000),
-          playingRef.current,
-        );
-        const cur = activeVideoRef.current;
-        if (durSec > 10 && posSec >= durSec - 0.6 && cur && endedFiredForRef.current !== cur) {
-          endedFiredForRef.current = cur;
-          onEndedRef.current();
-        }
+        const pos = Math.floor((p.getCurrentTime() || 0) * 1000);
+        const dur = Math.floor((p.getDuration() || 0) * 1000);
+        onProgress(pos, dur, playingRef.current);
       }, 400);
     });
 
     return () => {
       cancelled = true;
-      readyRef.current = false;
       if (timer) window.clearInterval(timer);
       instanceRef.current?.destroy();
       instanceRef.current = null;
     };
-  }, []);
-
-  useEffect(() => {
-    if (videoId === activeVideoRef.current) return;
-    activeVideoRef.current = videoId;
-    endedFiredForRef.current = "";
-    wantPlayRef.current = true;
-    if (readyRef.current && instanceRef.current && videoId) {
-      instanceRef.current.unMute?.();
-      instanceRef.current.setVolume?.(Math.round(volumeRef.current * 100));
-      instanceRef.current.loadVideoById(videoId);
-      instanceRef.current.playVideo();
-    }
   }, [videoId]);
 
   useEffect(() => {
@@ -207,16 +138,8 @@ export function YouTubeFullPlayer({
   useEffect(() => {
     const p = instanceRef.current;
     if (!command || !p) return;
-    if (command.type === "play") {
-      wantPlayRef.current = true;
-      p.unMute?.();
-      p.setVolume?.(Math.round(volumeRef.current * 100));
-      p.playVideo?.();
-    }
-    if (command.type === "pause") {
-      wantPlayRef.current = false;
-      p.pauseVideo?.();
-    }
+    if (command.type === "play") p.playVideo?.();
+    if (command.type === "pause") p.pauseVideo?.();
     if (command.type === "seek" && typeof command.posMs === "number") {
       p.seekTo?.(command.posMs / 1000, true);
     }
