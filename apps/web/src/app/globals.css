@@ -580,36 +580,7 @@ select {
 }
 /* CMP-MOBILE-UX-END */
 
-/* CMP-SPLASH-MOTION-START */
-img[src*="splash-hero"] {
-  object-position: 50% 68% !important;
-  animation: none !important;
-  transform: translate3d(0, -4%, 0) scale(1.04) !important;
-  transform-origin: 50% 50%;
-}
 
-img[src*="splash-hero"].cmp-splash-chest {
-  pointer-events: none;
-  will-change: transform;
-  transform-origin: 50% 80%;
-  -webkit-mask-image: radial-gradient(ellipse 48% 34% at 50% 76%, #000 36%, rgba(0, 0, 0, 0.6) 60%, transparent 82%);
-  mask-image: radial-gradient(ellipse 48% 34% at 50% 76%, #000 36%, rgba(0, 0, 0, 0.6) 60%, transparent 82%);
-  animation: cmpSplashChestMaskBreath 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
-}
-
-@keyframes cmpSplashChestMaskBreath {
-  0%,
-  100% {
-    transform: translate3d(0, -4%, 0) scale(1.04, 1.04);
-  }
-  42% {
-    transform: translate3d(0, calc(-4% - 10px), 0) scale(1.072, 1.115);
-  }
-  58% {
-    transform: translate3d(0, calc(-4% - 8px), 0) scale(1.064, 1.098);
-  }
-}
-/* CMP-SPLASH-MOTION-END */
 
 /* CMP-FOCUS-CLEAN */
 button:focus:not(:focus-visible),
@@ -624,3 +595,34 @@ a:focus-visible,
   outline: 2px solid rgba(245, 215, 127, 0.75);
   outline-offset: 2px;
 }
+
+/* CMP-SPLASH-MOTION-START */
+img[src*="splash-hero"] {
+  object-position: 50% 42% !important;
+  animation: none !important;
+  transform: translate3d(0, 0%, 0) scale(1.02) !important;
+  transform-origin: 50% 50%;
+}
+
+img[src*="splash-hero"].cmp-splash-chest {
+  pointer-events: none;
+  will-change: transform;
+  transform-origin: 50% 84%;
+  -webkit-mask-image: radial-gradient(ellipse 48% 32% at 50% 80%, #000 36%, rgba(0, 0, 0, 0.6) 60%, transparent 82%);
+  mask-image: radial-gradient(ellipse 48% 32% at 50% 80%, #000 36%, rgba(0, 0, 0, 0.6) 60%, transparent 82%);
+  animation: cmpSplashChestMaskBreath 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite !important;
+}
+
+@keyframes cmpSplashChestMaskBreath {
+  0%,
+  100% {
+    transform: translate3d(0, 0%, 0) scale(1.02, 1.02);
+  }
+  42% {
+    transform: translate3d(0, -10px, 0) scale(1.052, 1.095);
+  }
+  58% {
+    transform: translate3d(0, -8px, 0) scale(1.044, 1.078);
+  }
+}
+/* CMP-SPLASH-MOTION-END */
