@@ -595,28 +595,3 @@ a:focus-visible,
   outline: 2px solid rgba(245, 215, 127, 0.75);
   outline-offset: 2px;
 }
-
-/* CMP-SPLASH-MOTION-START */
-img[src*="splash-hero"] {
-  will-change: transform, opacity, filter;
-  transform-origin: 50% 45%;
-  animation: cmpSplashSiteHero 10s cubic-bezier(0.22, 1, 0.36, 1) forwards !important;
-}
-
-@keyframes cmpSplashSiteHero {
-  0% {
-    opacity: 0.25;
-    transform: scale(1.0) translate3d(0, 1.5%, 0);
-    filter: brightness(0.86) contrast(1.04) saturate(0.95);
-  }
-  18% {
-    opacity: 1;
-    filter: brightness(1.03) contrast(1.06) saturate(1.06);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1.08) translate3d(0, -1.2%, 0);
-    filter: brightness(1.0) contrast(1.05) saturate(1.05);
-  }
-}
-/* CMP-SPLASH-MOTION-END */
