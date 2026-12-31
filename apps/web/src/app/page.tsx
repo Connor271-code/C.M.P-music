@@ -361,6 +361,114 @@ export default function HomePage() {
   const [externalUrl, setExternalUrl] = useState("");
   const [externalTitle, setExternalTitle] = useState("");
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [cmpChartEntries, setCmpChartEntries] = useState<Array<{ rank: number; title: string; artist: string; videoId?: string }>>(() => {
+    const seeds: Array<[string, string]> = [
+      ["СНАЧАЛА", "Toxi$"],
+      ["ЗНАК", "Toxi$ & Дора"],
+      ["Гриша Сироткин", "OG Buda & Сироткин"],
+      ["Рапапам", "9 Грамм"],
+      ["I GOT U", "Toxi$"],
+      ["ВАНЬКА-ВСТАНЬКА", "Маша Кондратенко"],
+      ["Царица", "ANNA ASTI"],
+      ["По барам", "ANNA ASTI"],
+      ["Ягода малинка", "ХАБИБ"],
+      ["Пыяла", "АИГЕЛ"],
+      ["За деньги да", "INSTASAMKA"],
+      ["Малиновая лада", "GAYAZOV$ BROTHER$"],
+      ["Камин", "EMIN & JONY"],
+      ["Комета", "JONY"],
+      ["Юность", "Dabro"],
+      ["Седая ночь", "Юрий Шатунов"],
+      ["Кукла колдуна", "Король и Шут"],
+      ["Лесник", "Король и Шут"],
+      ["Группа крови", "Кино"],
+      ["Звезда по имени Солнце", "Кино"],
+      ["Батарейка", "Жуки"],
+      ["Выхода нет", "Сплин"],
+      ["Сансара", "Баста"],
+      ["Медлячок", "Баста"],
+      ["Любимка", "NILETTO"],
+      ["Девочка с картинки", "Егор Крид"],
+      ["Сердцеедка", "Егор Крид"],
+      ["Незабудка", "Тима Белорусских"],
+      ["Мокрые кроссы", "Тима Белорусских"],
+      ["Cadillac", "MORGENSHTERN & Элджей"],
+      ["Розовое вино", "Элджей & Feduk"],
+      ["Холостяк", "ЛСП & Feduk & Егор Крид"],
+      ["Монетка", "ЛСП"],
+      ["Город под подошвой", "Oxxxymiron"],
+      ["Номера", "ЛСП"],
+      ["Кроссовки", "SALUKI"],
+      ["Огни", "SALUKI"],
+      ["Даже не думай", "OG Buda"],
+      ["Бандит", "OG Buda"],
+      ["Добро пожаловать", "MAYOT"],
+      ["Море", "MAYOT"],
+      ["Кид", "SODA LUV"],
+      ["Голодный пёс", "SODA LUV"],
+      ["Платина", "Платина"],
+      ["Сан Ларан", "Платина"],
+      ["Демоны", "Три дня дождя"],
+      ["Отпускай", "Три дня дождя"],
+      ["Прощание", "Три дня дождя & MONA"],
+      ["Ты и я", "Xcho"],
+      ["Вороны", "Xcho"],
+    ];
+    return seeds.map(([title, artist], i) => ({ rank: i + 1, title, artist }));
+  });
+
+  const playQuickEntry = useCallback(
+    async (title: string, artist: string, knownVideoId?: string) => {
+      const key = makeTrackKey(title, artist);
+      const local = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
+      if (local) {
+        await selectTrack(local, 0, true);
+        return;
+      }
+      let vid = knownVideoId && /^[a-zA-Z0-9_-]{11}$/.test(knownVideoId) ? knownVideoId : "";
+      if (!vid) {
+        const s = String.fromCharCode(47);
+        const q = `${artist} ${title}`.replace(/[&+,]/g, " ").replace(/\s+/g, " ").trim();
+        try {
+          const res = await fetch(`${s}api${s}yt?q=` + encodeURIComponent(q), { cache: "no-store" });
+          if (res.ok) {
+            const data = await res.json();
+            const raw = String(data?.videoId || data?.id || "");
+            if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) vid = raw;
+          }
+        } catch {
+          // ignore
+        }
+      }
+      if (!vid) return;
+      const s = String.fromCharCode(47);
+      const onlineTrack = {
+        ...(tracks[0] ?? {}),
+        id: `yt-${vid}`,
+        title,
+        artist,
+        audioUrl: `embed:https:${s}${s}youtube.com${s}embed${s}${vid}`,
+      };
+      setTracks((prev) =>
+        prev.some((t) => makeTrackKey(t.title, t.artist) === key) ? prev : [onlineTrack, ...prev],
+      );
+      await selectTrack(onlineTrack, 0, true);
+    },
+    [tracks, selectTrack],
+  );
+
+  useEffect(() => {
+    const syncOnAuth = () => {
+      window.dispatchEvent(new Event("focus"));
+      window.dispatchEvent(new Event("online"));
+    };
+    window.addEventListener("cmp:auth-changed", syncOnAuth);
+    const id = window.setTimeout(syncOnAuth, 600);
+    return () => {
+      window.removeEventListener("cmp:auth-changed", syncOnAuth);
+      window.clearTimeout(id);
+    };
+  }, []);
   useEffect(() => {
     const onOpen = () => setProfileModalOpen(true);
     const onKey = (e: KeyboardEvent) => {
@@ -2349,7 +2457,26 @@ export default function HomePage() {
                   Песни из подписок на исполнителей
                 </h3>
                 <div className="space-y-3">
-                  {Array.from({ length: 6 }).map((_, idx) => {
+                  {(() => {
+                    const pool = tracks.length > 0
+                      ? [...tracks].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 6)
+                      : cmpChartEntries.slice(0, 6).map((c) => ({ id: `sub-${c.rank}`, title: c.title, artist: c.artist }));
+                    return pool.map((item) => (
+                      <button
+                        key={`sub-fill-${item.id}`}
+                        type="button"
+                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-[#fff7df]">{item.title}</span>
+                          <span className="block truncate text-[11px] text-[#d7c69d]">{item.artist}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-[#fae8b8]">▶</span>
+                      </button>
+                    ));
+                  })()}
+                  {Array.from({ length: 0 }).map((_, idx) => {
                     const track = followedTracks[idx];
                     if (!track) {
                       return (
@@ -2393,7 +2520,8 @@ export default function HomePage() {
                   Песни исполнителей ваших друзей
                 </h3>
                 <div className="space-y-3.5">
-                  {Array.from({ length: 5 }).map((_, idx) => {
+                  <p className="mb-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/70 px-3 py-2 text-xs text-[#d7c69d]">У вас пока нет друзей</p>
+                  {Array.from({ length: 0 }).map((_, idx) => {
                     const track = friendArtistTracks[idx];
                     if (!track) {
                       return (
@@ -2437,7 +2565,26 @@ export default function HomePage() {
                   Рекомендуем{recSeedArtist ? ` · ${recSeedArtist}` : ""}
                 </h3>
                 <div className="space-y-3">
-                  {Array.from({ length: 5 }).map((_, idx) => {
+                  {(() => {
+                    const pool = tracks.length > 0
+                      ? [...tracks].reverse().slice(0, 5)
+                      : cmpChartEntries.slice(6, 11).map((c) => ({ id: `rec-${c.rank}`, title: c.title, artist: c.artist }));
+                    return pool.map((item) => (
+                      <button
+                        key={`rec-fill-${item.id}`}
+                        type="button"
+                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
+                      >
+                        <span className="min-w-0">
+                          <span className="block truncate text-xs font-semibold text-[#fff7df]">{item.title}</span>
+                          <span className="block truncate text-[11px] text-[#d7c69d]">{item.artist}</span>
+                        </span>
+                        <span className="shrink-0 text-xs text-[#fae8b8]">▶</span>
+                      </button>
+                    ));
+                  })()}
+                  {Array.from({ length: 0 }).map((_, idx) => {
                     const track = recommendedTracks[idx] ?? filteredTracks[idx];
                     if (!track) {
                       return (
@@ -2479,6 +2626,28 @@ export default function HomePage() {
                     );
                   })}
                 </div>
+              </div>
+            </section>
+            <section className="border-t border-[#d4af6a]/20 p-5">
+              <div className="mb-4 flex items-center justify-between">
+                <h3 className="text-sm font-bold text-[#fae8b8]">Чарты · Топ 1–50</h3>
+                <span className="text-[11px] text-[#d7c69d]">50 треков</span>
+              </div>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                {cmpChartEntries.map((item) => (
+                  <button
+                    key={`chart-${item.rank}`}
+                    type="button"
+                    onClick={() => void playQuickEntry(item.title, item.artist, item.videoId)}
+                    className="flex items-center gap-2.5 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/55 active:scale-[0.99]"
+                  >
+                    <span className="shrink-0 text-[11px] font-bold text-[#f5d77f]">Топ {item.rank}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-semibold text-[#fff7df]">{item.title}</span>
+                      <span className="block truncate text-[10px] text-[#d7c69d]">{item.artist}</span>
+                    </span>
+                  </button>
+                ))}
               </div>
             </section>
           </main>
