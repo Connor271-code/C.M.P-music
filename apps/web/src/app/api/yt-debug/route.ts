@@ -278,6 +278,72 @@ export async function GET(req: Request) {
     }
   }
 
+  if (parts.includes("embed")) {
+    const variants: Array<[string, string]> = [
+      ["www-embed", `https://www.youtube.com/embed/${videoId}`],
+      ["nocookie-embed", `https://www.youtube-nocookie.com/embed/${videoId}`],
+      ["m-watch", `https://m.youtube.com/watch?v=${videoId}`],
+      ["music-watch", `https://music.youtube.com/watch?v=${videoId}`],
+      ["www-bpctr", `https://www.youtube.com/watch?v=${videoId}&bpctr=9999999999&has_verified=1`],
+    ];
+    const embedOut: Record<string, unknown> = {};
+    await Promise.all(
+      variants.map(async ([name, url]) => {
+        try {
+          const res = await fetch(url, {
+            headers: {
+              "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+              "Accept-Language": "en-US,en;q=0.9",
+            },
+            signal: AbortSignal.timeout(10000),
+            cache: "no-store",
+          });
+          const html = await res.text();
+          const m =
+            html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\});/) ??
+            html.match(/ytInitialPlayerResponse\s*=\s*(\{.+?\})\s*<\/script>/);
+          let status = "no_player_response";
+          let reason = "";
+          let audio = 0;
+          let video = 0;
+          let audioUrlSample = "";
+          let audioItags = "";
+          if (m) {
+            try {
+              const pr = JSON.parse(m[1]) as {
+                playabilityStatus?: { status?: string; reason?: string };
+                streamingData?: { adaptiveFormats?: Array<{ itag?: number; mimeType?: string; url?: string; signatureCipher?: string }> };
+              };
+              status = pr.playabilityStatus?.status ?? "none";
+              reason = (pr.playabilityStatus?.reason ?? "").slice(0, 70);
+              const af = pr.streamingData?.adaptiveFormats ?? [];
+              const a = af.filter((f) => (f.mimeType ?? "").startsWith("audio/"));
+              const v = af.filter((f) => (f.mimeType ?? "").startsWith("video/"));
+              audio = a.length;
+              video = v.length;
+              audioItags = a.map((f) => f.itag).join(",");
+              const first = a[0];
+              if (first?.url) {
+                audioUrlSample = `url:${new URL(first.url).host}`;
+                const rr = await checkAudioUrl(first.url);
+                audioUrlSample += ` range=${rr}`;
+              } else if (first?.signatureCipher) {
+                audioUrlSample = "cipher";
+              }
+            } catch (e) {
+              status = `parse_err:${String(e).slice(0, 40)}`;
+            }
+          }
+          embedOut[name] = { http: res.status, status, reason, audio, video, audioItags, audioUrlSample, htmlLen: html.length };
+        } catch (e) {
+          embedOut[name] = { error: String(e instanceof Error ? e.message : e).slice(0, 70) };
+        }
+      }),
+    );
+    out.embed = embedOut;
+  }
+
   if (parts.includes("clients")) {
     const { Innertube } = await import("youtubei.js");
     const clients = [
