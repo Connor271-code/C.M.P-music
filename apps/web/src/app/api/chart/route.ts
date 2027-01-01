@@ -8,6 +8,7 @@ type ChartItem = {
   artist: string;
   coverUrl?: string;
   durationMs?: number;
+  embedUrl?: string;
 };
 
 type YmArtist = { name?: string };
@@ -16,6 +17,7 @@ type YmTrack = {
   title?: string;
   version?: string;
   durationMs?: number;
+  embedUrl?: string;
   coverUri?: string;
   ogImage?: string;
   artists?: YmArtist[];
@@ -51,11 +53,18 @@ function formatTrack(
     track?.albums?.[0]?.coverUri ??
     track?.albums?.[0]?.ogImage;
 
+  const trackId = track?.id;
+  const albumId = track?.albums?.[0]?.id;
+  const embedBase = "https://" + "music.yandex.ru" + "/iframe/#track/";
+  const embedUrl =
+    trackId && albumId ? `${embedBase}${trackId}/${albumId}` : undefined;
+
   return {
     rank: typeof pos === "number" && pos > 0 ? pos : fallbackRank,
     title,
     artist: artist || "Неизвестный исполнитель",
     coverUrl: resolveCover(rawCover),
+    embedUrl,
     durationMs:
       typeof track?.durationMs === "number" && track.durationMs > 0
         ? track.durationMs
