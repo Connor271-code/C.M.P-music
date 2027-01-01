@@ -124,5 +124,22 @@ export async function GET() {
     }
   }
 
-  return NextResponse.json({ source: "unavailable", items: [], debug });
+  try {
+  const snapUrl = new URL("/chart-snapshot.json", req.url);
+  const snapRes = await fetch(snapUrl, { cache: "no-store" });
+  if (snapRes.ok) {
+    const snapJson = (await snapRes.json()) as { result?: { chart?: { tracks?: YmChartEntry[] } } };
+    const snapRaw = Array.isArray(snapJson?.result?.chart?.tracks) ? snapJson.result.chart.tracks : [];
+    const snapItems = snapRaw
+      .slice(0, 50)
+      .map((entry, idx) => formatTrack(entry?.track, idx + 1, entry?.chart?.position))
+      .filter((x): x is ChartItem => x !== null);
+    if (snapItems.length > 0) {
+      return NextResponse.json({ source: "yandex-music-snapshot", items: snapItems });
+    }
+  }
+} catch (err) {
+  debug.push("snapshot:err=" + String(err));
+}
+return NextResponse.json({ source: "unavailable", items: [], debug });
 }
