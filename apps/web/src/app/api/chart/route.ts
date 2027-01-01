@@ -74,7 +74,7 @@ export async function GET() {
   const endpoints = [
     {
       source: "yandex-music-api",
-      url: "https://api.music.yandex.net/landing3/chart/russia",
+      url: "https://api.music.yandex.net/landing3/chart",
       extraHeaders: { "X-Yandex-Music-Client": "YandexMusicAndroid/24023621" },
       pick: (json: unknown): YmChartEntry[] => {
         const j = json as { result?: { chart?: { tracks?: YmChartEntry[] } } };
@@ -92,6 +92,7 @@ export async function GET() {
     },
   ];
 
+  const debug: string[] = [];
   for (const ep of endpoints) {
     try {
       const reqHeaders = new Headers(headers);
@@ -104,9 +105,10 @@ export async function GET() {
         headers: reqHeaders,
         cache: "no-store",
       });
-      if (!res.ok) continue;
+      if (!res.ok) { debug.push(ep.source + ':http_' + res.status); continue; }
       const json = await res.json();
       const rawList = ep.pick(json);
+      debug.push(ep.source + ':raw=' + rawList.length);
       const items = rawList
         .slice(0, 50)
         .map((entry, idx) =>
@@ -116,10 +118,11 @@ export async function GET() {
       if (items.length > 0) {
         return NextResponse.json({ source: ep.source, items });
       }
-    } catch {
+    } catch (err) {
+      debug.push(ep.source + ':err=' + String(err));
       // пробуем следующий источник
     }
   }
 
-  return NextResponse.json({ source: "unavailable", items: [] });
+  return NextResponse.json({ source: "unavailable", items: [], debug });
 }
