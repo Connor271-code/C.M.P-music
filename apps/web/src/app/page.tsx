@@ -1,5 +1,4 @@
 "use client";
-import { YandexTrackEmbed } from "@/components/YandexTrackEmbed";
 import { DeepSearchModal } from "../components/DeepSearchModal";
 import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
@@ -418,48 +417,7 @@ export default function HomePage() {
     return seeds.map(([title, artist], i) => ({ rank: i + 1, title, artist }));
   });
 
-  const [activeYandexEmbed, setActiveYandexEmbed] = useState<{ embedUrl: string; title: string } | null>(null);
-  useEffect(() => {
-    if (activeYandexEmbed) {
-      const buttons = Array.from(document.querySelectorAll("button"));
-      const pauseBtn = buttons.find((b) =>
-        /^(пауза|pause)$/i.test((b.textContent ?? "").trim())
-      );
-      pauseBtn?.click();
-    }
-
-    const ytFrames = Array.from(
-      document.querySelectorAll<HTMLIFrameElement>(
-        'iframe[src*="youtube.com"], iframe[src*="youtube-nocookie.com"], iframe[src*="youtu.be"]'
-      )
-    );
-    for (const frame of ytFrames) {
-      if (activeYandexEmbed) {
-        frame.contentWindow?.postMessage(
-          JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
-          "*"
-        );
-        frame.contentWindow?.postMessage(
-          JSON.stringify({ event: "command", func: "stopVideo", args: [] }),
-          "*"
-        );
-      }
-      let wrapper: HTMLElement = frame;
-      let cur: HTMLElement | null = frame.parentElement;
-      while (cur && cur !== document.body) {
-        const pos = getComputedStyle(cur).position;
-        if (pos === "fixed" || pos === "sticky") {
-          wrapper = cur;
-          break;
-        }
-        wrapper = cur;
-        cur = cur.parentElement;
-      }
-      wrapper.style.display = activeYandexEmbed ? "none" : "";
-    }
-  }, [activeYandexEmbed]);
-
-const playQuickEntry = useCallback(
+  const playQuickEntry = useCallback(
     async (title: string, artist: string, knownVideoId?: string) => {
       const key = makeTrackKey(title, artist);
       const local = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
@@ -2515,7 +2473,7 @@ const playQuickEntry = useCallback(
                       <button
                         key={`sub-fill-${item.id}`}
                         type="button"
-                        onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist))}
+                        onClick={() => void playQuickEntry(item.title, item.artist)}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -2623,7 +2581,7 @@ const playQuickEntry = useCallback(
                       <button
                         key={`rec-fill-${item.id}`}
                         type="button"
-                        onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist))}
+                        onClick={() => void playQuickEntry(item.title, item.artist)}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -2688,7 +2646,7 @@ const playQuickEntry = useCallback(
                   <button
                     key={`chart-${item.rank}-${item.title}`}
                     type="button"
-                    onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist, item.videoId))}
+                    onClick={() => void playQuickEntry(item.title, item.artist, item.videoId)}
                     className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
                   >
                     <span className="w-7 shrink-0 text-center text-xs font-bold tabular-nums text-[#f5d77f]">
@@ -2998,7 +2956,7 @@ const playQuickEntry = useCallback(
                         videoId={extractYtVideoId(currentTrack.audioUrl)!}
                         volume={volume}
                         command={ytCmd}
-                        onProgress={(pos: number, dur: number, playing: boolean) => {
+                        onProgress={(pos, dur, playing) => {
                           setPositionMs(pos);
                           setIsPlaying(playing);
                           if (dur > 0 && Math.abs(dur - currentTrack.durationMs) > 2000) {
@@ -3368,27 +3326,7 @@ const playQuickEntry = useCallback(
                 </>
               )}
             </div>
-            {activeYandexEmbed && (
-        <div className="fixed bottom-20 left-3 right-3 z-50 mx-auto max-w-xl rounded-2xl border border-amber-500/30 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur">
-          <div className="mb-2 flex items-center justify-between gap-2">
-            <span className="truncate text-xs font-medium text-amber-200">
-              {activeYandexEmbed.title}
-            </span>
-            <button
-              type="button"
-              onClick={() => setActiveYandexEmbed(null)}
-              className="rounded-lg px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
-            >
-              Закрыть
-            </button>
-          </div>
-          <YandexTrackEmbed
-            embedUrl={activeYandexEmbed.embedUrl}
-            title={activeYandexEmbed.title}
-          />
-        </div>
-      )}
-    </main>
+          </main>
         )}
       </div>
 
