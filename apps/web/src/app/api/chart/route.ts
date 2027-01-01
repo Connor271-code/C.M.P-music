@@ -125,10 +125,11 @@ export async function GET() {
   }
 
   try {
-  const snapUrl = new URL("/chart-snapshot.json", req.url);
-  const snapRes = await fetch(snapUrl, { cache: "no-store" });
-  if (snapRes.ok) {
-    const snapJson = (await snapRes.json()) as { result?: { chart?: { tracks?: YmChartEntry[] } } };
+  const { readFile } = await import("node:fs/promises");
+  const { join } = await import("node:path");
+  const rawFile = await readFile(join(process.cwd(), "public", "chart-snapshot.json"), "utf8");
+  if (rawFile) {
+    const snapJson = JSON.parse(rawFile) as { result?: { chart?: { tracks?: YmChartEntry[] } } };
     const snapRaw = Array.isArray(snapJson?.result?.chart?.tracks) ? snapJson.result.chart.tracks : [];
     const snapItems = snapRaw
       .slice(0, 50)
