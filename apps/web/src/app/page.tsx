@@ -2648,7 +2648,7 @@ export default function HomePage() {
                   <button
                     key={`chart-${item.rank}-${item.title}`}
                     type="button"
-                    onClick={() => void playQuickEntry(item.title, item.artist, item.videoId)}
+                    onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist, item.videoId))}
                     className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
                   >
                     <span className="w-7 shrink-0 text-center text-xs font-bold tabular-nums text-[#f5d77f]">
