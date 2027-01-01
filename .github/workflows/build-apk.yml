@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "src-tauri/**"
+      - "android/**"
       - ".github/workflows/build-apk.yml"
 
 jobs:
@@ -13,15 +13,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: pnpm/action-setup@v4
-        with:
-          version: 9
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: pnpm
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,27 +20,41 @@ jobs:
 
       - uses: android-actions/setup-android@v3
 
-      - name: Install Android NDK and platform tools
+      - name: Install Android SDK packages
         run: |
           yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: gradle/actions/setup-gradle@v4
         with:
-          targets: aarch64-linux-android
+          gradle-version: "8.11.1"
 
-      - name: Install JS dependencies
-        run: pnpm install --no-frozen-lockfile
-
-      - name: Init and build Android APK
+      - name: Prepare signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          pnpm exec tauri icon apps/web/public/cmp-avatar.png -o src-tauri/icons
-          pnpm exec tauri android init --ci
-          pnpm exec tauri android build --apk --target aarch64 --ci
+          mkdir -p android/app/keystore
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/keystore/cmp-release.jks
+          else
+            keytool -genkeypair -v \
+              -keystore android/app/keystore/cmp-release.jks \
+              -alias cmpkey -keyalg RSA -keysize 2048 -validity 10000 \
+              -storepass cmpmusic2026 -keypass cmpmusic2026 \
+              -dname "CN=CMP Music,O=CMP,L=Menzelinsk,S=RT,C=RU"
+          fi
+
+      - name: Build release APK
+        working-directory: android
+        env:
+          CMP_KEYSTORE: keystore/cmp-release.jks
+          CMP_STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD || 'cmpmusic2026' }}
+          CMP_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS || 'cmpkey' }}
+          CMP_KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD || 'cmpmusic2026' }}
+        run: gradle --no-daemon assembleRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: cmp-music-apk
-          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          path: android/app/build/outputs/apk/release/app-release.apk

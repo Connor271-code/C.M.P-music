@@ -794,6 +794,19 @@ export default function HomePage() {
     };
   }, []);
 
+  // В Android-приложении плеером можно управлять из шторки/с экрана блокировки —
+  // держим кнопку play/pause в интерфейсе синхронно с нативным состоянием.
+  useEffect(() => {
+    const onNativePlaying = (event: Event) => {
+      const detail = (event as CustomEvent<{ playing?: boolean }>).detail;
+      if (detail && typeof detail.playing === "boolean") {
+        setIsPlaying(detail.playing);
+      }
+    };
+    window.addEventListener("cmp:native-playing", onNativePlaying);
+    return () => window.removeEventListener("cmp:native-playing", onNativePlaying);
+  }, []);
+
   async function searchArtistsClient(
     queryText: string,
     signal: AbortSignal,
@@ -2076,7 +2089,7 @@ export default function HomePage() {
       <SplashScreen />
       <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
         <div className="flex shrink-0 items-center gap-3">
-          <img
+          <img decoding="async"
             src="/cmp-avatar.png"
             alt="C.M.P Connor Morris audio"
             className="h-10 w-10 rounded-full border border-[#d4af6a]/70 object-cover"
@@ -2130,7 +2143,7 @@ export default function HomePage() {
                         >
                           <div className="flex min-w-0 items-center gap-3">
                             {artist.coverUrl ? (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={artist.coverUrl}
                                 alt={artist.name}
                                 className="h-9 w-9 shrink-0 rounded-full border border-[#d4af6a]/45 object-cover"
@@ -2177,7 +2190,7 @@ export default function HomePage() {
                           className="flex w-full items-center justify-between gap-3 rounded-xl px-2.5 py-2 text-left transition hover:bg-[#1e170b]"
                         >
                           <div className="flex min-w-0 items-center gap-3">
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={song.coverUrl}
                               alt={song.title}
                               className="h-9 w-9 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
@@ -2338,7 +2351,7 @@ export default function HomePage() {
             <div className="overflow-hidden rounded-2xl border border-[#d4af6a]/35 bg-[#100d09]">
               <div className="relative h-36 w-full bg-[linear-gradient(125deg,#2a2113,#110e09_60%,#21190e)]">
                 {profile.bannerUrl && (
-                  <img
+                  <img decoding="async"
                     src="/cmp-avatar.png"
                     alt="Баннер профиля"
                     className="h-full w-full object-cover"
@@ -2357,7 +2370,7 @@ export default function HomePage() {
 
               <div className="relative px-5 pt-12 pb-5 text-sm">
                 <label className="group absolute -top-10 left-5 h-20 w-20 cursor-pointer overflow-hidden rounded-full border-2 border-[#080706] ring-2 ring-[#d4af6a]/75">
-                  <img
+                  <img decoding="async"
                     src={profile.avatarUrl || "/cmp-avatar.png"}
                     alt="Аватар"
                     className="h-full w-full object-cover"
@@ -2542,7 +2555,7 @@ export default function HomePage() {
                     >
                       <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#d4af6a]/30 bg-[#12100c]">
                         {track.coverUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={track.coverUrl}
                             alt={track.title}
                             className="h-full w-full object-cover transition group-hover:scale-105"
@@ -2605,7 +2618,7 @@ export default function HomePage() {
                         className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
                       >
                         {track.coverUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={track.coverUrl}
                             alt={track.title}
                             className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
@@ -2650,7 +2663,7 @@ export default function HomePage() {
                         className="flex w-full items-center gap-3 rounded-lg text-left hover:bg-[#14110c]"
                       >
                         {track.coverUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={track.coverUrl}
                             alt={track.title}
                             className="h-12 w-12 shrink-0 rounded-lg border border-[#d4af6a]/30 object-cover"
@@ -2714,7 +2727,7 @@ export default function HomePage() {
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           {track.coverUrl ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={track.coverUrl}
                               alt={track.title}
                               className="h-9 w-9 shrink-0 rounded-md object-cover"
@@ -2758,7 +2771,7 @@ export default function HomePage() {
                     </span>
                     <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg border border-[#d4af6a]/25 bg-[#1b150b]">
                       {item.coverUrl ? (
-                        <img
+                        <img decoding="async"
                           src={item.coverUrl}
                           alt={item.title}
                           loading="lazy"
@@ -2792,7 +2805,7 @@ export default function HomePage() {
           <main className="flex flex-col gap-6 bg-transparent p-6 md:p-8">
             <div className="flex flex-wrap items-center gap-5 border-b border-[#d4af6a]/20 pb-6">
               {artistProfile.coverUrl ? (
-                <img
+                <img decoding="async"
                   src={artistProfile.coverUrl}
                   alt={artistProfile.name}
                   className="h-28 w-28 shrink-0 rounded-full border-2 border-[#d4af6a]/65 object-cover shadow-[0_14px_40px_rgba(0,0,0,0.65)]"
@@ -2892,7 +2905,7 @@ export default function HomePage() {
                     ← Назад к релизам
                   </button>
                   {selectedRelease.release.coverUrl && (
-                    <img
+                    <img loading="lazy" decoding="async"
                       src={selectedRelease.release.coverUrl}
                       alt={selectedRelease.release.title}
                       className="h-14 w-14 rounded-xl border border-[#d4af6a]/30 object-cover"
@@ -2962,7 +2975,7 @@ export default function HomePage() {
                           {idx + 1}
                         </span>
                         {song.coverUrl ? (
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={song.coverUrl}
                             alt={song.title}
                             className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
@@ -3007,7 +3020,7 @@ export default function HomePage() {
                       >
                         <div className="aspect-square w-full overflow-hidden rounded-xl border border-[#d4af6a]/30 bg-[#12100c]">
                           {rel.coverUrl ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={rel.coverUrl}
                               alt={rel.title}
                               className="h-full w-full object-cover transition group-hover:scale-105"
@@ -3076,7 +3089,7 @@ export default function HomePage() {
                       />
                     </div>
                     {currentTrack.coverUrl ? (
-                      <img
+                      <img decoding="async"
                         src={currentTrack.coverUrl}
                         alt={currentTrack.title}
                         className="h-full w-full object-cover"
@@ -3100,7 +3113,7 @@ export default function HomePage() {
                     className="h-full w-full border-0"
                   />
                 ) : currentTrack.coverUrl ? (
-                  <img
+                  <img decoding="async"
                     src={currentTrack.coverUrl}
                     alt={currentTrack.title}
                     className="h-full w-full object-cover"
@@ -3237,7 +3250,7 @@ export default function HomePage() {
                         className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left transition hover:bg-[#14110c]"
                       >
                         <div className="flex min-w-0 items-center gap-3">
-                          <img
+                          <img loading="lazy" decoding="async"
                             src={track.coverUrl}
                             alt={track.title}
                             className="h-11 w-11 shrink-0 rounded-lg object-cover"
@@ -3313,7 +3326,7 @@ export default function HomePage() {
                       >
                         <div className="flex min-w-0 items-center gap-3">
                           {track.coverUrl ? (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={track.coverUrl}
                               alt={track.title}
                               className="h-11 w-11 shrink-0 rounded-lg object-cover"
@@ -3512,7 +3525,7 @@ export default function HomePage() {
             className="flex min-w-0 items-center justify-center gap-3 text-left"
           >
             {currentTrack?.coverUrl && (
-              <img
+              <img decoding="async"
                 src={currentTrack.coverUrl}
                 alt={currentTrack.title}
                 className="hidden h-10 w-10 shrink-0 rounded-md object-cover sm:block"

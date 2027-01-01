@@ -646,6 +646,22 @@ img.cmp-splash-live {
     -webkit-backdrop-filter: blur(6px) !important;
     backdrop-filter: blur(6px) !important;
   }
+
+  main,
+  aside,
+  header,
+  footer {
+    -webkit-backdrop-filter: blur(6px) !important;
+    backdrop-filter: blur(6px) !important;
+  }
+
+  .cmp-splash-live {
+    animation-duration: 4.5s !important;
+  }
+
+  img[loading="lazy"] {
+    content-visibility: auto;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

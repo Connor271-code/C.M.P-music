@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
@@ -473,7 +473,7 @@ export function LibraryHub({
                                     className="flex min-w-0 flex-1 items-center gap-3 text-left"
                                   >
                                     {track.coverUrl ? (
-                                      <img
+                                      <img loading="lazy" decoding="async"
                                         src={track.coverUrl}
                                         alt={track.title}
                                         className="h-9 w-9 shrink-0 rounded-lg object-cover"
@@ -537,7 +537,7 @@ export function LibraryHub({
                         >
                           <div className="aspect-square w-full overflow-hidden rounded-lg bg-[#1c160d]">
                             {rel.coverUrl && (
-                              <img
+                              <img loading="lazy" decoding="async"
                                 src={rel.coverUrl}
                                 alt={rel.title}
                                 className="h-full w-full object-cover transition group-hover:scale-105"
@@ -586,7 +586,7 @@ export function LibraryHub({
                           className="flex w-full items-center gap-3 rounded-xl border border-[#d4af6a]/30 bg-[#16110a] p-2.5 text-left transition hover:border-[#fae8b8]"
                         >
                           {rel.coverUrl && (
-                            <img
+                            <img loading="lazy" decoding="async"
                               src={rel.coverUrl}
                               alt={rel.title}
                               className="h-11 w-11 shrink-0 rounded-lg object-cover"

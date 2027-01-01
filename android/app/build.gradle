@@ -1,0 +1,59 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.cmp.music'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId "com.cmp.music"
+        minSdk 24
+        targetSdk 35
+        versionCode 2
+        versionName "2.0.0"
+        buildConfigField "String", "APP_URL", "\"https://cmp-music.vercel.app\""
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    signingConfigs {
+        release {
+            storeFile file(System.getenv("CMP_KEYSTORE") ?: "keystore/cmp-release.jks")
+            storePassword System.getenv("CMP_STORE_PASS") ?: "cmpmusic2026"
+            keyAlias System.getenv("CMP_KEY_ALIAS") ?: "cmpkey"
+            keyPassword System.getenv("CMP_KEY_PASS") ?: "cmpmusic2026"
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            signingConfig signingConfigs.release
+        }
+        debug {
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'androidx.media3:media3-exoplayer:1.6.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.6.1'
+    implementation 'androidx.media3:media3-session:1.6.1'
+    implementation 'androidx.core:core:1.15.0'
+}

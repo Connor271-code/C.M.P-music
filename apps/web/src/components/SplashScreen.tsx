@@ -8,8 +8,8 @@ export function SplashScreen() {
   const [phase, setPhase] = useState<"show" | "fade" | "done">("show");
 
   useEffect(() => {
-    const t1 = window.setTimeout(() => setPhase("fade"), 5500);
-    const t2 = window.setTimeout(() => setPhase("done"), 6000);
+    const t1 = window.setTimeout(() => setPhase("fade"), 3400);
+    const t2 = window.setTimeout(() => setPhase("done"), 3900);
     return () => {
       window.clearTimeout(t1);
       window.clearTimeout(t2);
@@ -29,6 +29,8 @@ export function SplashScreen() {
       <img
         src="/splash-hero.png"
         alt="C.M.P Music"
+        decoding="async"
+        fetchPriority="high"
         className="cmp-splash-live absolute inset-0 h-full w-full object-cover object-[50%_38%]"
       />
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(5,4,2,0.14)_0%,rgba(5,4,2,0.40)_54%,rgba(5,4,2,0.93)_100%)]" />
