@@ -12,8 +12,10 @@ type ChartItem = {
 };
 
 type YmArtist = { name?: string };
-type YmAlbum = { coverUri?: string; ogImage?: string };
+type YmAlbum = {
+  id?: string | number; coverUri?: string; ogImage?: string };
 type YmTrack = {
+  id?: string | number;
   title?: string;
   version?: string;
   durationMs?: number;
