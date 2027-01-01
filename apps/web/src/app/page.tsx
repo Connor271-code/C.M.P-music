@@ -2998,7 +2998,7 @@ const playQuickEntry = useCallback(
                         videoId={extractYtVideoId(currentTrack.audioUrl)!}
                         volume={volume}
                         command={ytCmd}
-                        onProgress={(pos, dur, playing) => {
+                        onProgress={(pos: number, dur: number, playing: boolean) => {
                           setPositionMs(pos);
                           setIsPlaying(playing);
                           if (dur > 0 && Math.abs(dur - currentTrack.durationMs) > 2000) {
