@@ -95,7 +95,7 @@ export async function GET() {
   for (const ep of endpoints) {
     try {
       const reqHeaders = new Headers(headers);
-      for (const [key, value] of Object.entries(ep.extraHeaders)) {
+      for (const [key, value] of Object.entries(ep.extraHeaders as Record<string, string | undefined>)) {
         if (typeof value === "string") {
           reqHeaders.set(key, value);
         }
