@@ -7,21 +7,6 @@
   --gold-deep: #b87b16;
 }
 
-@keyframes auroraDrift {
-  0% {
-    transform: translate3d(-7%, -4%, 0) rotate(-5deg) scale(1.05);
-    opacity: 0.78;
-  }
-  50% {
-    transform: translate3d(7%, 4%, 0) rotate(4deg) scale(1.14);
-    opacity: 1;
-  }
-  100% {
-    transform: translate3d(-4%, 3%, 0) rotate(-2deg) scale(1.08);
-    opacity: 0.85;
-  }
-}
-
 html,
 body {
   min-height: 100%;
@@ -31,34 +16,156 @@ body {
   overflow-x: hidden;
 }
 
-body::before,
-body::after {
-  content: "";
+/* CMP-GOLD-STAGE-START
+   Золотой фон в стиле C.M.P Awards: тёплая сцена, вертикальные золотые
+   нити-кулисы, мягкое боке, падающие искры и лёгкая виньетка.
+   Только transform/opacity-анимации, без тяжёлых фильтров. */
+.cmp-bg {
   position: fixed;
-  inset: -18%;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
   pointer-events: none;
-  z-index: 0;
+  background:
+    radial-gradient(120% 72% at 50% -14%, rgba(255, 201, 92, 0.36) 0%, rgba(255, 170, 42, 0.12) 40%, transparent 68%),
+    radial-gradient(70% 56% at 96% 14%, rgba(232, 168, 48, 0.16), transparent 64%),
+    radial-gradient(76% 60% at 0% 82%, rgba(198, 134, 26, 0.15), transparent 66%),
+    radial-gradient(94% 46% at 50% 112%, rgba(250, 184, 56, 0.24), transparent 68%),
+    linear-gradient(180deg, #0b0805 0%, #070503 46%, #050403 100%);
 }
 
-/* Переливающееся золотое северное сияние только на фоне */
-body::before {
-  background:
-    radial-gradient(ellipse 58% 26% at 22% 18%, rgba(255, 242, 184, 0.46), rgba(247, 201, 72, 0.2) 45%, transparent 72%),
-    radial-gradient(ellipse 64% 28% at 78% 26%, rgba(247, 201, 72, 0.4), rgba(184, 123, 22, 0.16) 48%, transparent 76%),
-    conic-gradient(from 195deg at 50% 8%, transparent 0deg, rgba(255, 244, 198, 0.28) 38deg, rgba(247, 201, 72, 0.34) 68deg, transparent 112deg, rgba(255, 224, 122, 0.24) 170deg, transparent 225deg);
-  filter: blur(44px) saturate(1.55);
-  mix-blend-mode: screen;
-  animation: auroraDrift 12s ease-in-out infinite alternate;
+.cmp-bg-curtain {
+  position: absolute;
+  inset: 0 -6% -4%;
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 40px,
+      rgba(255, 212, 112, 0.06) 49px,
+      rgba(255, 230, 164, 0.4) 53px,
+      rgba(255, 204, 100, 0.12) 57px,
+      transparent 66px,
+      transparent 104px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 72px,
+      rgba(255, 190, 78, 0.07) 81px,
+      rgba(255, 190, 78, 0.2) 86px,
+      rgba(255, 190, 78, 0.05) 91px,
+      transparent 100px,
+      transparent 170px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      transparent 0px,
+      transparent 14px,
+      rgba(255, 228, 160, 0.035) 18px,
+      transparent 22px,
+      transparent 54px
+    );
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.66) 28%,
+    rgba(0, 0, 0, 0.22) 64%,
+    rgba(0, 0, 0, 0.04) 92%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.96) 0%,
+    rgba(0, 0, 0, 0.66) 28%,
+    rgba(0, 0, 0, 0.22) 64%,
+    rgba(0, 0, 0, 0.04) 92%,
+    transparent 100%
+  );
+  animation: cmpCurtainSway 11s ease-in-out infinite alternate;
+  will-change: transform, opacity;
 }
 
-body::after {
-  background:
-    radial-gradient(ellipse 52% 24% at 62% 76%, rgba(255, 234, 152, 0.28), rgba(212, 152, 34, 0.12) 50%, transparent 75%),
-    radial-gradient(ellipse 42% 20% at 18% 82%, rgba(247, 201, 72, 0.24), transparent 72%);
-  filter: blur(54px) saturate(1.4);
-  mix-blend-mode: screen;
-  animation: auroraDrift 16s ease-in-out infinite alternate-reverse;
+@keyframes cmpCurtainSway {
+  0% {
+    transform: translate3d(-8px, 0, 0) scaleX(1);
+    opacity: 0.62;
+  }
+  50% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(8px, 0, 0) scaleX(1.015);
+    opacity: 0.78;
+  }
 }
+
+.cmp-bg-bokeh {
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(circle at 18% 26%, rgba(255, 226, 156, 0.55) 0 1.3px, transparent 3px),
+    radial-gradient(circle at 72% 58%, rgba(255, 204, 108, 0.42) 0 1.9px, transparent 4.2px),
+    radial-gradient(circle at 42% 82%, rgba(255, 236, 184, 0.46) 0 1.2px, transparent 2.8px),
+    radial-gradient(circle at 88% 18%, rgba(255, 210, 122, 0.4) 0 1.6px, transparent 3.6px),
+    radial-gradient(ellipse 16px 16px at 80% 34%, rgba(255, 188, 68, 0.16), transparent 70%),
+    radial-gradient(ellipse 22px 22px at 12% 62%, rgba(255, 188, 68, 0.12), transparent 72%),
+    radial-gradient(ellipse 12px 12px at 56% 12%, rgba(255, 208, 112, 0.14), transparent 72%);
+  background-size: 230px 270px, 310px 250px, 270px 330px, 370px 290px, 420px 420px, 520px 460px, 360px 380px;
+  animation: cmpBokehTwinkle 7.5s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+
+@keyframes cmpBokehTwinkle {
+  0% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.cmp-bg-sparkles {
+  position: absolute;
+  inset: 0;
+}
+
+.cmp-bg-spark {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: #ffe3a0;
+  box-shadow: 0 0 8px 2px rgba(255, 196, 88, 0.72);
+  opacity: 0;
+  animation-name: cmpSparkFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes cmpSparkFall {
+  0% {
+    transform: translate3d(0, -6vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  78% {
+    opacity: 0.75;
+  }
+  100% {
+    transform: translate3d(0, 106vh, 0);
+    opacity: 0;
+  }
+}
+
+.cmp-bg-vignette {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 105% 90% at 50% 42%, transparent 54%, rgba(0, 0, 0, 0.52) 100%);
+}
+/* CMP-GOLD-STAGE-END */
 
 body > * {
   position: relative;
@@ -68,8 +175,8 @@ body > * {
 /* Спокойное полупрозрачное стекло без полос и анимаций поверх контента */
 main,
 aside {
-  background: rgba(8, 6, 3, 0.24) !important;
-  backdrop-filter: blur(10px);
+  background: rgba(8, 6, 3, 0.16) !important;
+  backdrop-filter: blur(8px);
 }
 
 header,
@@ -348,7 +455,7 @@ body {
 
 
 
-/* CMP-LIQUID-GOLD-START */
+/* CMP-BASE-LAYOUT-START */
 html {
   font-size: 15.5px;
   overflow-x: clip;
@@ -366,58 +473,9 @@ body {
   min-height: 100vh;
   min-height: 100dvh;
   overflow-x: clip;
-  background-color: #090806 !important;
-  background-image:
-    radial-gradient(980px 560px at 16% 10%, rgba(255, 214, 90, 0.46), transparent 58%),
-    radial-gradient(900px 540px at 84% 16%, rgba(245, 189, 46, 0.42), transparent 56%),
-    radial-gradient(1000px 640px at 52% 94%, rgba(235, 178, 32, 0.38), transparent 60%),
-    linear-gradient(135deg, #090806 0%, #241904 32%, #0c0905 64%, #302105 100%) !important;
-  background-size: 180% 180%;
-  animation: cmpGoldWaterFlow 18s ease-in-out infinite alternate;
-}
-
-body::before,
-body::after {
-  content: "";
-  position: fixed;
-  inset: -12%;
-  pointer-events: none !important;
-  touch-action: none;
-  z-index: -1;
-}
-
-body::before {
-  background:
-    repeating-radial-gradient(
-      circle at 26% 32%,
-      rgba(255, 216, 94, 0.13) 0px,
-      rgba(255, 216, 94, 0.13) 1.5px,
-      transparent 18px,
-      transparent 48px
-    ),
-    repeating-radial-gradient(
-      circle at 76% 68%,
-      rgba(242, 184, 38, 0.11) 0px,
-      rgba(242, 184, 38, 0.11) 1.5px,
-      transparent 22px,
-      transparent 56px
-    );
-  filter: blur(9px);
-  opacity: 0.88;
-  animation: cmpWaterRipple 15s ease-in-out infinite alternate;
-}
-
-body::after {
-  background: linear-gradient(
-    115deg,
-    transparent 24%,
-    rgba(255, 210, 78, 0.15) 45%,
-    rgba(255, 232, 140, 0.24) 50%,
-    rgba(235, 174, 24, 0.14) 55%,
-    transparent 76%
-  );
-  filter: blur(18px);
-  animation: cmpWaterCaustic 12s ease-in-out infinite;
+  background-color: #070503 !important;
+  background-image: none !important;
+  animation: none !important;
 }
 
 button,
@@ -428,43 +486,7 @@ select {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
 }
-
-@keyframes cmpGoldWaterFlow {
-  0% {
-    background-position: 0% 25%;
-  }
-  50% {
-    background-position: 65% 75%;
-  }
-  100% {
-    background-position: 100% 20%;
-  }
-}
-
-@keyframes cmpWaterRipple {
-  0% {
-    transform: translate3d(-2%, -1.5%, 0) scale(1);
-  }
-  100% {
-    transform: translate3d(2%, 2%, 0) scale(1.05);
-  }
-}
-
-@keyframes cmpWaterCaustic {
-  0% {
-    transform: translate3d(-28%, -8%, 0) rotate(-3deg);
-    opacity: 0.45;
-  }
-  50% {
-    transform: translate3d(18%, 6%, 0) rotate(2deg);
-    opacity: 0.9;
-  }
-  100% {
-    transform: translate3d(38%, -4%, 0) rotate(-2deg);
-    opacity: 0.4;
-  }
-}
-/* CMP-LIQUID-GOLD-END */
+/* CMP-BASE-LAYOUT-END */
 
 /* CMP-MOBILE-UX-START */
 @media (max-width: 768px) {
@@ -552,17 +574,24 @@ img.cmp-splash-live {
     overscroll-behavior-y: contain;
   }
 
-  body {
+  /* На мобильных золотой фон остаётся красивым, но статичным:
+     нити и боке без анимации, искры скрыты — экономит батарею и GPU. */
+  .cmp-bg-curtain,
+  .cmp-bg-bokeh {
     animation: none !important;
-    background-size: 100% 100% !important;
+    will-change: auto !important;
   }
 
-  body::before,
-  body::after {
-    animation: none !important;
-    filter: none !important;
-    opacity: 0.28;
-    will-change: auto !important;
+  .cmp-bg-curtain {
+    opacity: 0.9;
+  }
+
+  .cmp-bg-bokeh {
+    opacity: 0.85;
+  }
+
+  .cmp-bg-sparkles {
+    display: none !important;
   }
 
   .divide-y > button {
@@ -597,12 +626,16 @@ img.cmp-splash-live {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  body,
-  body::before,
-  body::after,
+  .cmp-bg-curtain,
+  .cmp-bg-bokeh,
+  .cmp-bg-spark,
   img.cmp-splash-live {
     animation: none !important;
     transition-duration: 0.01ms !important;
+  }
+
+  .cmp-bg-sparkles {
+    display: none !important;
   }
 }
 /* CMP-MOBILE-PERF-END */
