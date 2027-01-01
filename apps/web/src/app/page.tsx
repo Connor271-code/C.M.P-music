@@ -419,7 +419,47 @@ export default function HomePage() {
   });
 
   const [activeYandexEmbed, setActiveYandexEmbed] = useState<{ embedUrl: string; title: string } | null>(null);
-  const playQuickEntry = useCallback(
+  useEffect(() => {
+    if (activeYandexEmbed) {
+      const buttons = Array.from(document.querySelectorAll("button"));
+      const pauseBtn = buttons.find((b) =>
+        /^(пауза|pause)$/i.test((b.textContent ?? "").trim())
+      );
+      pauseBtn?.click();
+    }
+
+    const ytFrames = Array.from(
+      document.querySelectorAll<HTMLIFrameElement>(
+        'iframe[src*="youtube.com"], iframe[src*="youtube-nocookie.com"], iframe[src*="youtu.be"]'
+      )
+    );
+    for (const frame of ytFrames) {
+      if (activeYandexEmbed) {
+        frame.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func: "pauseVideo", args: [] }),
+          "*"
+        );
+        frame.contentWindow?.postMessage(
+          JSON.stringify({ event: "command", func: "stopVideo", args: [] }),
+          "*"
+        );
+      }
+      let wrapper: HTMLElement = frame;
+      let cur: HTMLElement | null = frame.parentElement;
+      while (cur && cur !== document.body) {
+        const pos = getComputedStyle(cur).position;
+        if (pos === "fixed" || pos === "sticky") {
+          wrapper = cur;
+          break;
+        }
+        wrapper = cur;
+        cur = cur.parentElement;
+      }
+      wrapper.style.display = activeYandexEmbed ? "none" : "";
+    }
+  }, [activeYandexEmbed]);
+
+const playQuickEntry = useCallback(
     async (title: string, artist: string, knownVideoId?: string) => {
       const key = makeTrackKey(title, artist);
       const local = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
