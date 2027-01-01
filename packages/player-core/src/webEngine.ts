@@ -279,8 +279,12 @@ function createNativeAudioEngine(bridge: CmpNativeBridge): AudioEngine {
 
         try {
           bridge.setVolume(targetGain);
+          let nativeUrl = track.audioUrl;
+          if (nativeUrl.startsWith("/") && typeof window !== "undefined" && window.location?.origin) {
+            nativeUrl = window.location.origin + nativeUrl;
+          }
           bridge.load(
-            track.audioUrl,
+            nativeUrl,
             track.title,
             track.artist,
             track.album ?? "C.M.P Music",

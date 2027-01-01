@@ -307,17 +307,35 @@ public class MainActivity extends Activity {
         return true;
     }
 
+    /**
+     * Страница отдаёт относительные ссылки вроде "/api/sc/playlist?id=...".
+     * В WebView их разрешал сам браузер, а ExoPlayer требует абсолютный URL.
+     */
+    private String resolveMediaUrl(String rawUrl) {
+        if (rawUrl == null) return "";
+        String trimmed = rawUrl.trim();
+        if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) return trimmed;
+        Uri base = Uri.parse(BuildConfig.APP_URL);
+        String origin = base.getScheme() + "://" + base.getAuthority();
+        if (trimmed.startsWith("/")) return origin + trimmed;
+        if (trimmed.startsWith("//")) return base.getScheme() + ":" + trimmed;
+        if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
+        return origin + "/" + trimmed;
+    }
+
     private void performLoad(String url, String title, String artist, String album,
                              String cover, long trackDurationMs, boolean autoPlay) {
         if (controller == null) {
             pendingLoad = () -> performLoad(url, title, artist, album, cover, trackDurationMs, autoPlay);
             return;
         }
+        final String mediaUrl = resolveMediaUrl(url);
         positionMs = 0;
         durationMs = Math.max(0, trackDurationMs);
         playbackState = Player.STATE_BUFFERING;
         playing = false;
         lastError = "";
+        Log.d(TAG, "load: " + mediaUrl);
 
         MediaMetadata.Builder metadata = new MediaMetadata.Builder()
                 .setTitle(title == null ? "" : title)
@@ -328,9 +346,9 @@ public class MainActivity extends Activity {
         }
 
         MediaItem.Builder item = new MediaItem.Builder()
-                .setUri(url)
+                .setUri(mediaUrl)
                 .setMediaMetadata(metadata.build());
-        if (url.contains("/api/sc/playlist") || url.contains(".m3u8")) {
+        if (mediaUrl.contains("/api/sc/playlist") || mediaUrl.contains(".m3u8")) {
             item.setMimeType(MimeTypes.APPLICATION_M3U8);
         }
 
@@ -339,7 +357,7 @@ public class MainActivity extends Activity {
         controller.setPlayWhenReady(autoPlay);
     }
 
-    private class NativeBridge {
+    public class NativeBridge {
         @JavascriptInterface
         public void load(String url, String title, String artist, String album,
                          String cover, long trackDurationMs, boolean autoPlay) {
