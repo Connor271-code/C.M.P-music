@@ -14,10 +14,10 @@ export function YandexTrackEmbed({ embedUrl, title }: YandexTrackEmbedProps) {
         src={embedUrl}
         title={title ? `Яндекс Музыка: ${title}` : "Плеер Яндекс Музыки"}
         width="100%"
-        height="180"
+        height="100"
         frameBorder="0"
         allow="autoplay; clipboard-write; encrypted-media"
-        style={{ border: "none", width: "100%", height: "180px" }}
+        style={{ border: "none", width: "100%", height: "100px" }}
       />
     </div>
   );
