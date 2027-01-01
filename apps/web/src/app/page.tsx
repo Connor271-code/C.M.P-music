@@ -335,6 +335,8 @@ export default function HomePage() {
   const nextTrackRef = useRef<() => void>(() => {});
 
   const [view, setView] = useState<"home" | "player" | "artist">("home");
+  const [mobileTab, setMobileTab] = useState<"home" | "library">("home");
+  const [libraryTab, setLibraryTab] = useState<"recent" | "tracks" | "artists">("recent");
   const [sheetOpen, setSheetOpen] = useState(false);
   const [shuffleOn, setShuffleOn] = useState(false);
   const [repeatMode, setRepeatMode] = useState<RepeatMode>("off");
@@ -1094,6 +1096,25 @@ export default function HomePage() {
     } catch {
       setSelectedRelease({ release, songs: [], loading: false });
     }
+  }
+
+  async function openFollowedArtist(name: string) {
+    setMobileTab("home");
+    try {
+      const found = await searchArtistsClient(name, new AbortController().signal);
+      const match =
+        found.find((a) => a.name.trim().toLowerCase() === name.trim().toLowerCase()) ?? found[0];
+      if (match) {
+        await pickCatalogArtist(match);
+        return;
+      }
+    } catch {
+      // ниже — запасной вариант через поиск
+    }
+    setView("home");
+    setSearchQuery(name);
+    setShowSuggestions(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
   async function pickCatalogArtist(artist: {
@@ -2085,22 +2106,22 @@ export default function HomePage() {
   const tgHref = normalizeTgHref(profile.tgChannel);
 
   return (
-    <div className="flex min-h-screen flex-col bg-transparent pb-24 text-[#f4eee2]">
+    <div className="flex min-h-screen flex-col bg-transparent pb-[190px] text-[#f4eee2] md:pb-24">
       <SplashScreen />
-      <header className="sticky top-0 z-20 flex items-center justify-between gap-3 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-5 py-3 backdrop-blur-md">
+      <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-[#d4af6a]/20 bg-[#070605]/95 px-3 py-2.5 backdrop-blur-md sm:gap-3 sm:px-5 sm:py-3">
         <div className="flex shrink-0 items-center gap-3">
           <img decoding="async"
             src="/cmp-avatar.png"
             alt="C.M.P Connor Morris audio"
-            className="h-10 w-10 rounded-full border border-[#d4af6a]/70 object-cover"
+            className="h-9 w-9 rounded-full border border-[#d4af6a]/70 object-cover sm:h-10 sm:w-10"
           />
-          <div className="leading-tight">
+          <div className="hidden leading-tight sm:block">
             <div className="text-sm font-bold tracking-wider text-[#fae8b8]">C.M.P Music</div>
             <div className="text-[11px] text-[#9e8e70]">сделано с душой для своих</div>
           </div>
         </div>
 
-        <div className="relative w-full max-w-md">
+        <div className="relative min-w-0 flex-1 md:flex-none md:w-full md:max-w-md">
           <input
             type="search"
             value={searchQuery}
@@ -2217,10 +2238,10 @@ export default function HomePage() {
           )}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="hidden shrink-0 items-center gap-2 md:flex">
           <div className="flex rounded-full border border-[#d4af6a]/30 bg-[#12100c] p-0.5 text-xs">
             <button
-              onClick={() => setView("home")}
+              onClick={() => { setMobileTab("home"); setView("home"); }}
               className={`rounded-full px-3 py-1 font-medium transition ${
                 view === "home" ? "bg-[#d4af6a] text-[#0a0907]" : "text-[#9e8e70] hover:text-[#f4eee2]"
               }`}
@@ -2236,16 +2257,16 @@ export default function HomePage() {
               Текст
             </button>
           </div>
-
-
         </div>
-        <AuthBar
-          tracks={tracks}
-          onTrackDeleted={(id) => {
-            setTracks((prev) => prev.filter((t) => t.id !== id));
-            setActiveTrackId((cur) => (cur === id ? "" : cur));
-          }}
-        />
+        <div className="hidden shrink-0 md:block">
+          <AuthBar
+            tracks={tracks}
+            onTrackDeleted={(id) => {
+              setTracks((prev) => prev.filter((t) => t.id !== id));
+              setActiveTrackId((cur) => (cur === id ? "" : cur));
+            }}
+          />
+        </div>
       </header>
 
       {addingLink && (
@@ -2319,11 +2340,11 @@ export default function HomePage() {
           aria-modal="true"
           aria-label="Профиль"
           onClick={() => setProfileModalOpen(false)}
-          className="fixed inset-0 z-[9200] flex items-center justify-center bg-black/75 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[9200] flex items-end justify-center bg-black/75 backdrop-blur-md md:items-center md:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#d4af6a]/35 bg-[#120e07]/95 p-5 shadow-2xl"
+            className="relative max-h-[88dvh] w-full max-w-xl overflow-y-auto rounded-t-2xl border border-b-0 border-[#d4af6a]/35 bg-[#120e07]/95 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] shadow-2xl md:max-h-[88dvh] md:rounded-2xl md:border-b md:p-5"
           >
             <div className="mb-4 flex items-center justify-between border-b border-[#d4af6a]/20 pb-3">
               <span className="text-sm font-bold tracking-wide text-[#fae8b8]">Личный профиль</span>
@@ -2525,11 +2546,26 @@ export default function HomePage() {
             )}
           </div>
         </aside>
+
+            <div className="mt-2 border-t border-[#d4af6a]/20 px-5 pt-4 pb-1 md:hidden">
+              <div className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#d4af6a]">
+                Аккаунт
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <AuthBar
+                  tracks={tracks}
+                  onTrackDeleted={(id) => {
+                    setTracks((prev) => prev.filter((t) => t.id !== id));
+                    setActiveTrackId((cur) => (cur === id ? "" : cur));
+                  }}
+                />
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-        {view === "home" ? (
+        {view === "home" && mobileTab !== "library" ? (
           <main className="col-span-full flex w-full min-w-0 flex-col bg-transparent">
             <section className="border-b border-[#d4af6a]/20 p-5">
               <h2 className="mb-4 text-lg font-bold text-[#fae8b8]">Послушать еще раз</h2>
@@ -3045,6 +3081,171 @@ export default function HomePage() {
               })()
             )}
           </main>
+        ) : mobileTab === "library" && view !== "player" ? (
+          <main className="col-span-full flex w-full min-w-0 flex-col gap-4 bg-transparent p-4 sm:p-5">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-xl font-bold text-[#fae8b8]">Библиотека</h2>
+                <p className="mt-0.5 text-[11px] text-[#9e8e70]">Недавнее, свои треки и подписки</p>
+              </div>
+              <label className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-gradient-to-r from-[#fae8b8] via-[#d4af6a] to-[#a8823c] px-4 py-2 text-xs font-bold text-[#0a0907] active:scale-95">
+                <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
+                  <path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6V5z" />
+                </svg>
+                Загрузить
+                <input
+                  type="file"
+                  multiple
+                  accept="audio/*,.mp3,.m4a,.wav,.flac,.ogg,.aac,.lrc"
+                  className="hidden"
+                  onChange={(e) => {
+                    void handleLocalFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+            </div>
+
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {(
+                [
+                  { id: "recent", label: "Недавние", count: recentTracks.length },
+                  { id: "tracks", label: "Мои треки", count: tracks.length },
+                  { id: "artists", label: "Подписки", count: profile.followedArtists.length },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setLibraryTab(tab.id)}
+                  className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                    libraryTab === tab.id
+                      ? "border-[#fae8b8] bg-[#d4af6a] text-[#0a0907]"
+                      : "border-[#d4af6a]/30 bg-[#12100c] text-[#9e8e70]"
+                  }`}
+                >
+                  {tab.label}
+                  <span className="ml-1.5 text-[10px] opacity-70">{tab.count}</span>
+                </button>
+              ))}
+            </div>
+
+            {libraryTab === "recent" &&
+              (recentTracks.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#d4af6a]/25 bg-[#100d09]/70 px-4 py-10 text-center text-xs text-[#9e8e70]">
+                  Здесь появятся треки, которые ты слушал
+                </div>
+              ) : (
+                <div className="divide-y divide-[#d4af6a]/15 overflow-hidden rounded-2xl border border-[#d4af6a]/20 bg-[#120e07]/75">
+                  {recentTracks.map((track, idx) => (
+                    <button
+                      key={`recent-${track.id}-${idx}`}
+                      type="button"
+                      onClick={() => void playArtistSong(track)}
+                      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
+                    >
+                      {track.coverUrl ? (
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={track.coverUrl}
+                          alt={track.title}
+                          className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#d4af6a]/25 bg-[#1b150b] text-sm text-[#d4af6a]">
+                          ♪
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-[#fff7df]">
+                          {track.title}
+                        </span>
+                        <span className="block truncate text-[11px] text-[#9e8e70]">
+                          {track.artist}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-[#9e8e70]">
+                        {formatTime(track.durationMs)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+
+            {libraryTab === "tracks" &&
+              (tracks.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#d4af6a]/25 bg-[#100d09]/70 px-4 py-10 text-center text-xs text-[#9e8e70]">
+                  Пока пусто. Загрузи свои треки кнопкой «Загрузить» или найди что-нибудь в поиске.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#d4af6a]/15 overflow-hidden rounded-2xl border border-[#d4af6a]/20 bg-[#120e07]/75">
+                  {tracks.map((track, idx) => (
+                    <button
+                      key={`lib-${track.id}-${idx}`}
+                      type="button"
+                      onClick={() => void playArtistSong(track)}
+                      className="flex w-full items-center gap-3 px-3 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
+                    >
+                      {track.coverUrl ? (
+                        <img
+                          loading="lazy"
+                          decoding="async"
+                          src={track.coverUrl}
+                          alt={track.title}
+                          className="h-11 w-11 shrink-0 rounded-lg border border-[#d4af6a]/25 object-cover"
+                        />
+                      ) : (
+                        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-[#d4af6a]/25 bg-[#1b150b] text-sm text-[#d4af6a]">
+                          ♪
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-[#fff7df]">
+                          {track.title}
+                        </span>
+                        <span className="block truncate text-[11px] text-[#9e8e70]">
+                          {track.artist}
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-[11px] tabular-nums text-[#9e8e70]">
+                        {formatTime(track.durationMs)}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ))}
+
+            {libraryTab === "artists" &&
+              (profile.followedArtists.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-[#d4af6a]/25 bg-[#100d09]/70 px-4 py-10 text-center text-xs text-[#9e8e70]">
+                  Подпишись на исполнителя — он появится здесь
+                </div>
+              ) : (
+                <div className="divide-y divide-[#d4af6a]/15 overflow-hidden rounded-2xl border border-[#d4af6a]/20 bg-[#120e07]/75">
+                  {profile.followedArtists.map((artistName) => (
+                    <div
+                      key={`followed-${artistName}`}
+                      className="flex w-full items-center gap-3 px-3 py-2.5"
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[#d4af6a]/40 bg-[#1b150b] text-sm font-bold text-[#fae8b8]">
+                        {artistName.slice(0, 1).toUpperCase()}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[#fff7df]">
+                        {artistName}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => void openFollowedArtist(artistName)}
+                        className="shrink-0 rounded-full border border-[#d4af6a]/40 px-3 py-1 text-[11px] text-[#fae8b8] active:scale-95"
+                      >
+                        Открыть
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ))}
+          </main>
         ) : !currentTrack ? (
           <main className="flex flex-col items-center justify-center gap-3 bg-transparent p-10 text-center">
             <h1 className="text-2xl font-bold text-[#fae8b8]">Трек ещё не выбран</h1>
@@ -3447,7 +3648,7 @@ export default function HomePage() {
         )}
       </div>
 
-      <footer className="fixed right-0 bottom-0 left-0 z-30 bg-[#090806]/95 backdrop-blur-md">
+      <footer className="fixed right-0 bottom-[calc(58px+env(safe-area-inset-bottom))] left-0 z-30 bg-[#090806]/95 backdrop-blur-md md:bottom-0">
         <div className="relative h-1 w-full bg-[#241f16]">
           <div
             className="h-full bg-gradient-to-r from-[#d4af6a] to-[#fae8b8]"
@@ -3473,12 +3674,12 @@ export default function HomePage() {
           />
         </div>
 
-        <div className="mx-auto grid min-h-[84px] max-w-none grid-cols-3 items-center gap-4 px-6 py-4">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto grid min-h-[60px] max-w-none grid-cols-[minmax(0,1fr)_auto] items-center gap-2 px-3 py-2 md:min-h-[84px] md:grid-cols-3 md:gap-4 md:px-6 md:py-4">
+          <div className="order-2 flex items-center gap-2 md:order-1 md:gap-3">
             <button
               type="button"
               onClick={() => stepTrack(-1)}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#15110a] text-[#fae8b8] transition hover:border-[#fae8b8] hover:bg-[#221a0e]"
+              className="hidden h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/35 bg-[#15110a] text-[#fae8b8] transition hover:border-[#fae8b8] hover:bg-[#221a0e] md:flex"
               title="Предыдущий"
               aria-label="Предыдущий трек"
             >
@@ -3490,7 +3691,7 @@ export default function HomePage() {
               type="button"
               onClick={() => void togglePlay()}
               disabled={!currentTrack}
-              className="rounded-full bg-[#fae8b8] px-6 py-2.5 text-sm font-bold text-[#0a0907] shadow-[0_0_20px_rgba(247,201,72,0.3)] disabled:opacity-40"
+              className="rounded-full bg-[#fae8b8] px-4 py-2 text-xs font-bold text-[#0a0907] shadow-[0_0_20px_rgba(247,201,72,0.3)] disabled:opacity-40 md:px-6 md:py-2.5 md:text-sm"
             >
               {isPlaying ? "Пауза" : "Играть"}
             </button>
@@ -3511,7 +3712,7 @@ export default function HomePage() {
               disabled={!currentTrack}
               aria-label="Развернуть плеер"
               title="Развернуть плеер"
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#19140c] text-base text-[#fae8b8] hover:border-[#fae8b8] disabled:opacity-40"
+              className="hidden h-10 w-10 items-center justify-center rounded-full border border-[#d4af6a]/45 bg-[#19140c] text-base text-[#fae8b8] hover:border-[#fae8b8] disabled:opacity-40 md:flex"
             >
               ⌃
             </button>
@@ -3522,16 +3723,16 @@ export default function HomePage() {
 
           <button
             onClick={() => currentTrack && setView(view === "home" ? "player" : "home")}
-            className="flex min-w-0 items-center justify-center gap-3 text-left"
+            className="order-1 flex min-w-0 items-center justify-start gap-2.5 text-left md:order-2 md:justify-center md:gap-3"
           >
             {currentTrack?.coverUrl && (
               <img decoding="async"
                 src={currentTrack.coverUrl}
                 alt={currentTrack.title}
-                className="hidden h-10 w-10 shrink-0 rounded-md object-cover sm:block"
+                className="h-9 w-9 shrink-0 rounded-md object-cover md:h-10 md:w-10"
               />
             )}
-            <div className="min-w-0 text-center sm:text-left">
+            <div className="min-w-0 text-left">
               <div className="truncate text-sm font-semibold text-[#f4eee2]">
                 {currentTrack?.title ?? "Трек не выбран"}
               </div>
@@ -3541,7 +3742,7 @@ export default function HomePage() {
             </div>
           </button>
 
-          <div className="flex items-center justify-end gap-3">
+          <div className="hidden items-center justify-end gap-3 md:flex">
             <input
               type="range"
               min={0}
@@ -3559,9 +3760,70 @@ export default function HomePage() {
           </div>
         </div>
       </footer>
+
+      <nav
+        aria-label="Навигация"
+        className="fixed right-0 bottom-0 left-0 z-40 border-t border-[#d4af6a]/20 bg-[#0a0906]/97 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid h-[58px] grid-cols-3">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileTab("home");
+              setView("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-current={mobileTab === "home" && view !== "player" ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition ${
+              mobileTab === "home" && view !== "player"
+                ? "text-[#fae8b8]"
+                : "text-[#9e8e70] active:text-[#f4eee2]"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-[22px] w-[22px] fill-current" aria-hidden="true">
+              <path d="M12 3.2 3 10.4V21h6.3v-6.2h5.4V21H21V10.4L12 3.2z" />
+            </svg>
+            Главная
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileTab("library");
+              setView("home");
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+            aria-current={mobileTab === "library" && view !== "player" ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition ${
+              mobileTab === "library" && view !== "player"
+                ? "text-[#fae8b8]"
+                : "text-[#9e8e70] active:text-[#f4eee2]"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-[22px] w-[22px] fill-current" aria-hidden="true">
+              <path d="M4 4.5h11.5v2H4v-2zm0 4.25h11.5v2H4v-2zm0 4.25h7.5v2H4v-2zM19.5 4v10.2a2.7 2.7 0 1 1-2-2.6V6.6l-3 .7V5.2l5-1.2z" />
+            </svg>
+            Библиотека
+          </button>
+          <button
+            type="button"
+            onClick={() => setProfileModalOpen(true)}
+            aria-current={profileModalOpen ? "page" : undefined}
+            className={`flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition ${
+              profileModalOpen ? "text-[#fae8b8]" : "text-[#9e8e70] active:text-[#f4eee2]"
+            }`}
+          >
+            <svg viewBox="0 0 24 24" className="h-[22px] w-[22px] fill-current" aria-hidden="true">
+              <path d="M12 12.2a4.1 4.1 0 1 0 0-8.2 4.1 4.1 0 0 0 0 8.2zm0 1.9c-4 0-7.4 2.2-7.4 4.9v.8h14.8V19c0-2.7-3.4-4.9-7.4-4.9z" />
+            </svg>
+            Профиль
+          </button>
+        </div>
+      </nav>
+
       <div
         id="cmp-mobile-deep-search-fab"
-        style={{ position: "fixed", left: 10, bottom: 152, zIndex: 45 }}
+        style={{ position: "fixed", left: 10, bottom: 196, zIndex: 45 }}
         className="md:hidden"
       >
         <DeepSearchModal
