@@ -1,4 +1,5 @@
 "use client";
+import { YandexTrackEmbed } from "@/components/YandexTrackEmbed";
 import { DeepSearchModal } from "../components/DeepSearchModal";
 import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
@@ -417,6 +418,7 @@ export default function HomePage() {
     return seeds.map(([title, artist], i) => ({ rank: i + 1, title, artist }));
   });
 
+  const [activeYandexEmbed, setActiveYandexEmbed] = useState<{ embedUrl: string; title: string } | null>(null);
   const playQuickEntry = useCallback(
     async (title: string, artist: string, knownVideoId?: string) => {
       const key = makeTrackKey(title, artist);
@@ -2473,7 +2475,7 @@ export default function HomePage() {
                       <button
                         key={`sub-fill-${item.id}`}
                         type="button"
-                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist))}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -2581,7 +2583,7 @@ export default function HomePage() {
                       <button
                         key={`rec-fill-${item.id}`}
                         type="button"
-                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        onClick={() => void ("embedUrl" in item && typeof item.embedUrl === "string" && item.embedUrl ? setActiveYandexEmbed({ embedUrl: item.embedUrl, title: item.title }) : playQuickEntry(item.title, item.artist))}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -3326,7 +3328,27 @@ export default function HomePage() {
                 </>
               )}
             </div>
-          </main>
+            {activeYandexEmbed && (
+        <div className="fixed bottom-20 left-3 right-3 z-50 mx-auto max-w-xl rounded-2xl border border-amber-500/30 bg-zinc-950/95 p-3 shadow-2xl backdrop-blur">
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <span className="truncate text-xs font-medium text-amber-200">
+              {activeYandexEmbed.title}
+            </span>
+            <button
+              type="button"
+              onClick={() => setActiveYandexEmbed(null)}
+              className="rounded-lg px-2 py-0.5 text-xs text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            >
+              Закрыть
+            </button>
+          </div>
+          <YandexTrackEmbed
+            embedUrl={activeYandexEmbed.embedUrl}
+            title={activeYandexEmbed.title}
+          />
+        </div>
+      )}
+    </main>
         )}
       </div>
 
