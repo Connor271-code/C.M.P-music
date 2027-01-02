@@ -157,20 +157,23 @@ type ScTranscoding = NonNullable<NonNullable<ScTrack["media"]>["transcodings"]>[
  * бывают только cbc-encrypted-hls / ctr-encrypted-hls — их воспроизвести нельзя.
  */
 export function pickHlsTranscoding(track: ScTrack): ScTranscoding | null {
-  const transcodings = track.media?.transcodings ?? [];
-  return (
-    transcodings.find(
-      (t) => t.format?.protocol === "hls" && (t.format?.mime_type ?? "").startsWith("audio/mp4"),
-    ) ??
-    transcodings.find((t) => t.format?.protocol === "hls") ??
-    null
-  );
+  const hls = (track.media?.transcodings ?? []).filter((t) => t.format?.protocol === "hls");
+  const pick = (list: ScTranscoding[]) =>
+    list.find((t) => (t.format?.mime_type ?? "").startsWith("audio/mp4")) ?? list[0] ?? null;
+  // Сниппеты (snipped: true) — это 30-секундные превью; полный трек предпочтительнее.
+  const full = hls.filter((t) => t.snipped !== true);
+  return pick(full.length > 0 ? full : hls);
 }
 
 export function isPlayableSoundCloudTrack(track: ScTrack): boolean {
   if (track.streamable === false) return false;
-  const chosen = pickHlsTranscoding(track);
-  return Boolean(chosen?.url);
+  // Треки, у которых есть только snipped-транскодинги — это 30-секундные
+  // превью (SoundCloud Go+ / ограничения правообладателя). Их пропускаем,
+  // чтобы резолвер взял другой загруженный трек или ушёл на фолбэк.
+  const hls = (track.media?.transcodings ?? []).filter(
+    (t) => t.format?.protocol === "hls" && Boolean(t.url),
+  );
+  return hls.some((t) => t.snipped !== true);
 }
 
 export interface ScPlaylistResult {
