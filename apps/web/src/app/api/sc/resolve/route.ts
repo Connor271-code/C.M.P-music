@@ -18,6 +18,18 @@ function normalize(input: string): string {
     .trim();
 }
 
+/**
+ * Убирает уточнения из названия, которых обычно нет в названии на SoundCloud:
+ * «(из фильма …)», «(Remastered 1998)», «[Bonus]», хвосты после « - ».
+ */
+function cleanTitle(input: string): string {
+  return input
+    .replace(/[([{][^)\]}]*[)\]}]+/g, " ")
+    .replace(/\s[-–—]\s.*$/, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 const SPAM_STRONG =
   /\b(remix|rmx|slowed|reverb|sped up|speed up|nightcore|8d|bass boosted|bass boost|mashup|cover|karaoke|instrumental|minus|минус|караоке|remake|ремикс|перепев|reaction|reupload|залив|перезалив|traducao|translation|tribute|best tracks|best of|top \d+|compilation|playlist|сборник|mixtape|teaser|тизер|shorts|loop|meme|phonk|tiktok|parody|пародия|acapella|акапелла|a cappella|demo|preview|snippet|version|версия|edit|flip|bootleg|mashup|megamix|dj mix|mix)\b/i;
 
@@ -108,11 +120,21 @@ export async function GET(req: Request) {
   const fallback = [artist, title].filter(Boolean).join(" ").trim() || q;
   if (!fallback) return NextResponse.json({ found: false, reason: "empty_query" });
 
+  const clean = title ? cleanTitle(title) : "";
   const queries = [fallback];
   if (q && normalize(q) !== normalize(fallback)) queries.push(q);
   if (title && artist && normalize(artist).length >= 3) {
     const alt = `${title} ${artist}`;
     if (!queries.some((x) => normalize(x) === normalize(alt))) queries.push(alt);
+  }
+  if (clean && normalize(clean) !== normalize(title)) {
+    for (const alt of [
+      [artist, clean].filter(Boolean).join(" "),
+      clean,
+    ]) {
+      const trimmed = alt.trim();
+      if (trimmed && !queries.some((x) => normalize(x) === normalize(trimmed))) queries.push(trimmed);
+    }
   }
 
   try {
@@ -130,8 +152,14 @@ export async function GET(req: Request) {
       }
     }
 
+    const titleVariants = [title || fallback, clean].filter(
+      (v, i, arr) => Boolean(v) && arr.findIndex((x) => normalize(x) === normalize(v)) === i,
+    );
     const scored = candidates
-      .map((c) => ({ track: c, score: scoreTrack(c, artist, title || fallback, durationSec) }))
+      .map((c) => ({
+        track: c,
+        score: Math.max(...titleVariants.map((tv) => scoreTrack(c, artist, tv, durationSec))),
+      }))
       .sort((x, y) => y.score - x.score);
     const bestScore = scored.length > 0 ? scored[0].score : null;
 
