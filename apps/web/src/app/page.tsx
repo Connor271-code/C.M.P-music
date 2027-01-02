@@ -2,7 +2,7 @@
 import { DeepSearchModal } from "../components/DeepSearchModal";
 import { type RepeatMode, YtmPlayerSheet } from "../components/YtmPlayerSheet";
 
-import { useCallback,  useEffect, useMemo, useRef, useState  } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { parseBlob, selectCover } from "music-metadata";
 import {
   findActiveLyricIndex,
@@ -457,46 +457,6 @@ export default function HomePage() {
     return seeds.map(([title, artist], i) => ({ rank: i + 1, title, artist }));
   });
 
-  const playQuickEntry = useCallback(
-    async (title: string, artist: string, knownVideoId?: string) => {
-      const key = makeTrackKey(title, artist);
-      const local = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
-      if (local) {
-        await selectTrack(local, 0, true);
-        return;
-      }
-      let vid = knownVideoId && /^[a-zA-Z0-9_-]{11}$/.test(knownVideoId) ? knownVideoId : "";
-      if (!vid) {
-        const s = String.fromCharCode(47);
-        const q = `${artist} ${title}`.replace(/[&+,]/g, " ").replace(/\s+/g, " ").trim();
-        try {
-          const res = await fetch(`${s}api${s}yt?q=` + encodeURIComponent(q), { cache: "no-store" });
-          if (res.ok) {
-            const data = await res.json();
-            const raw = String(data?.videoId || data?.id || "");
-            if (/^[a-zA-Z0-9_-]{11}$/.test(raw)) vid = raw;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      if (!vid) return;
-      const s = String.fromCharCode(47);
-      const onlineTrack = {
-        ...(tracks[0] ?? {}),
-        id: `yt-${vid}`,
-        title,
-        artist,
-        audioUrl: `embed:https:${s}${s}youtube.com${s}embed${s}${vid}`,
-      };
-      setTracks((prev) =>
-        prev.some((t) => makeTrackKey(t.title, t.artist) === key) ? prev : [onlineTrack, ...prev],
-      );
-      await selectTrack(onlineTrack, 0, true);
-    },
-    [tracks, selectTrack],
-  );
-
   useEffect(() => {
     const syncOnAuth = () => {
       window.dispatchEvent(new Event("focus"));
@@ -686,8 +646,8 @@ export default function HomePage() {
           savedPositionMs = pb.positionMs;
           setPositionMs(pb.positionMs);
         }
-        if (pb.view === "player" || pb.view === "home") {
-          setView(pb.view);
+        if (pb.view === "home") {
+          setView("home");
         }
       }
     } catch {
@@ -956,10 +916,40 @@ export default function HomePage() {
     };
   }, [searchQuery]);
 
+  /**
+   * Быстрое воспроизведение из чарта / подборок: идём тем же путём, что и
+   * обычный трек — SoundCloud в приоритете, YouTube-embed только фолбэк.
+   * Раньше тут сразу дёргался /api/yt, и в РФ без VPN трек молчал.
+   */
+  async function playQuickEntry(
+    title: string,
+    artist: string,
+    knownVideoId?: string,
+    coverUrl?: string,
+    durationMs?: number,
+  ) {
+    const key = makeTrackKey(title, artist);
+    const local = tracks.find((t) => makeTrackKey(t.title, t.artist) === key);
+    if (local) {
+      await playArtistSong(local);
+      return;
+    }
+    const vid = knownVideoId && /^[a-zA-Z0-9_-]{11}$/.test(knownVideoId) ? knownVideoId : "";
+    const onlineTrack: Track = {
+      id: vid ? `yt-${vid}` : `chart-${Date.now()}`,
+      title,
+      artist,
+      coverUrl,
+      durationMs: typeof durationMs === "number" && durationMs > 0 ? durationMs : 240_000,
+      audioUrl: "",
+      lrcRaw: "",
+    };
+    await playArtistSong(onlineTrack);
+  }
+
   async function playArtistSong(song: Track) {
     setSearchStatus("");
     setEditingLyrics(false);
-    setView("player");
     setSheetOpen(true);
     setPositionMs(0);
     setIsPlaying(false);
@@ -2623,12 +2613,12 @@ export default function HomePage() {
                   {(() => {
                     const pool = tracks.length > 0
                       ? [...tracks].sort((a, b) => a.title.localeCompare(b.title)).slice(0, 6)
-                      : cmpChartEntries.slice(0, 6).map((c) => ({ id: `sub-${c.rank}`, title: c.title, artist: c.artist }));
+                      : cmpChartEntries.slice(0, 6).map((c) => ({ id: `sub-${c.rank}`, title: c.title, artist: c.artist, coverUrl: c.coverUrl, durationMs: c.durationMs }));
                     return pool.map((item) => (
                       <button
                         key={`sub-fill-${item.id}`}
                         type="button"
-                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        onClick={() => void playQuickEntry(item.title, item.artist, undefined, item.coverUrl, item.durationMs)}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -2731,12 +2721,12 @@ export default function HomePage() {
                   {(() => {
                     const pool = tracks.length > 0
                       ? [...tracks].reverse().slice(0, 5)
-                      : cmpChartEntries.slice(6, 11).map((c) => ({ id: `rec-${c.rank}`, title: c.title, artist: c.artist }));
+                      : cmpChartEntries.slice(6, 11).map((c) => ({ id: `rec-${c.rank}`, title: c.title, artist: c.artist, coverUrl: c.coverUrl, durationMs: c.durationMs }));
                     return pool.map((item) => (
                       <button
                         key={`rec-fill-${item.id}`}
                         type="button"
-                        onClick={() => void playQuickEntry(item.title, item.artist)}
+                        onClick={() => void playQuickEntry(item.title, item.artist, undefined, item.coverUrl, item.durationMs)}
                         className="flex w-full items-center justify-between gap-2 rounded-xl border border-[#d4af6a]/20 bg-[#120e07]/75 px-3 py-2 text-left transition hover:border-[#fae8b8]/50"
                       >
                         <span className="min-w-0">
@@ -2801,7 +2791,7 @@ export default function HomePage() {
                   <button
                     key={`chart-${item.rank}-${item.title}`}
                     type="button"
-                    onClick={() => void playQuickEntry(item.title, item.artist, item.videoId)}
+                    onClick={() => void playQuickEntry(item.title, item.artist, item.videoId, item.coverUrl, item.durationMs)}
                     className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left transition hover:bg-[#fae8b8]/10 active:bg-[#fae8b8]/15"
                   >
                     <span className="w-7 shrink-0 text-center text-xs font-bold tabular-nums text-[#f5d77f]">
@@ -3724,7 +3714,7 @@ export default function HomePage() {
           </div>
 
           <button
-            onClick={() => currentTrack && setView(view === "home" ? "player" : "home")}
+            onClick={() => { if (currentTrack) setSheetOpen(true); }}
             className="order-1 flex min-w-0 items-center justify-start gap-2.5 text-left md:order-2 md:justify-center md:gap-3"
           >
             {currentTrack?.coverUrl && (
@@ -3834,6 +3824,32 @@ export default function HomePage() {
           buttonClassName="rounded-full border border-[#d4af6a]/65 bg-[#120e08]/95 px-3.5 py-2 text-xs font-semibold text-[#fae8b8] shadow-lg backdrop-blur"
         />
       </div>
+      {/* Скрытый хост YouTube-плеера для embed-фолбэка: звук идёт отсюда,
+          пока интерфейсом служит полноэкранный плеер-шит. */}
+      {currentTrack && extractYtVideoId(currentTrack.audioUrl) && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed right-0 bottom-0 h-[90px] w-[160px] overflow-hidden opacity-0"
+          style={{ zIndex: 1 }}
+        >
+          <YouTubeFullPlayer
+            videoId={extractYtVideoId(currentTrack.audioUrl)!}
+            volume={volume}
+            command={ytCmd}
+            onProgress={(pos, dur, playing) => {
+              setPositionMs(pos);
+              setIsPlaying(playing);
+              if (dur > 0 && currentTrack.durationMs && Math.abs(dur - currentTrack.durationMs) > 2000) {
+                setTracks((prev) =>
+                  prev.map((t) => (t.id === currentTrack.id ? { ...t, durationMs: dur } : t)),
+                );
+              }
+            }}
+            onEnded={() => nextTrackRef.current()}
+            onFallback={() => setIsPlaying(false)}
+          />
+        </div>
+      )}
       <YtmPlayerSheet
         open={sheetOpen}
         track={currentTrack}

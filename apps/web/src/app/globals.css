@@ -620,9 +620,6 @@ img.cmp-splash-live {
     animation-duration: 4.5s !important;
   }
 
-  img[loading="lazy"] {
-    content-visibility: auto;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
